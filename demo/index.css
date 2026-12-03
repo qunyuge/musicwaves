@@ -1,0 +1,817 @@
+:root{
+  --accent:#5b5ce6;
+  --accent2:#00b8d9;
+  /* 与 webapp 一致的控制区几何变量；demo 的 .demo-bar 内联样式也复用这里的值 */
+  --ctl-x:22px;
+  --ctl-w:min(760px,calc(100% - 44px));
+  --ctl-shift:translateX(0);
+  --ctl-top:calc(56px + env(safe-area-inset-top,0px));
+  --ctl-bottom-space:84px;
+  /* 与控制区一致的行高 / 媒体条底边距（更多参数面板靠这两个值对齐） */
+  --ctl-row-h:32px;
+  --media-bottom:20px;
+}
+html.ctl-2col{
+  --ctl-x:50%;
+  --ctl-w:min(900px,calc(100% - 200px));
+  --ctl-shift:translateX(-50%);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{
+  background:#080a14;
+  font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+
+.stage{
+  position:fixed;inset:0;overflow:hidden;background:
+    radial-gradient(1100px 520px at 50% 115%,rgba(64,86,220,.28),transparent 70%),
+    radial-gradient(700px 380px at 15% -10%,rgba(0,184,217,.14),transparent 70%),
+    linear-gradient(160deg,#11152a 0%,#0b0e1c 60%,#080a14 100%);
+}
+.stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:48px 48px;mask-image:linear-gradient(to bottom,transparent,black 65%);
+}
+.stage.drag::before{
+  content:"";position:absolute;z-index:9;inset:14px;pointer-events:none;
+  border:2px dashed rgba(150,150,255,.7);border-radius:18px;background:rgba(80,90,220,.08);
+}
+#viz{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.glow{
+  position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.18;will-change:opacity;
+  background:radial-gradient(ellipse 45% 55% at 50% 80%,rgba(90,120,255,.5),transparent 70%);
+}
+/* 显示区域移动：以窗口中心为原点，(0,0)=画面居中。只平移可视化层，
+   控制条 / 参数面板 / 播放条 / 背景都不动；偏移由 JS 写进 --view-x/--view-y 并存 localStorage。
+   translate 不改变 getBoundingClientRect().width/height，所以 resize() 的 cw/ch 与插件坐标不受影响。 */
+#viz,.glow{transform:translate(var(--view-x,0px),var(--view-y,0px));will-change:transform}
+body.view-dragging #viz{cursor:grabbing}
+body.view-dragging .view-hud{cursor:default}
+/* 拖动时居中浮出的坐标提示，位置正好是原点，附带一键复位 */
+.view-hud{
+  position:absolute;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);
+  display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;
+  /* 与模式按钮 .glass 同款浅色半透明玻璃 */
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 8px 30px rgba(0,0,0,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  color:rgba(255,255,255,.92);font-size:12px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;
+}
+/* 只让复位按钮可点，提示条本体不挡住画布，拖完还能立刻从中心继续拖 */
+.view-hud.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.view-hud .vh-reset{pointer-events:auto}
+.view-hud .vh-mark{font-size:15px;color:#8792ff;line-height:1}
+/* 复位改为图标按钮，与控件同款玻璃 */
+.view-hud .vh-reset{
+  width:50px;height:30px;padding:0;display:grid;place-items:center;
+  border:none;background:rgba(255,255,255,.07);
+  color:inherit;border-radius:8px;transition:.16s;
+}
+.view-hud .vh-reset svg{width:15px;height:15px}
+.view-hud .vh-reset:hover{background:rgba(255,255,255,.16)}
+html[data-tone="light"] .view-hud{background:var(--lg-bg);border-color:var(--lg-border);box-shadow:0 8px 30px rgba(30,40,80,.18);color:var(--lg-ink)}
+html[data-tone="light"] .view-hud .vh-mark{color:#5b54e0}
+html[data-tone="light"] .view-hud .vh-reset{border-color:var(--lg-border);background:var(--lg-fill);color:var(--lg-ink)}
+html[data-tone="light"] .view-hud .vh-reset:hover{background:var(--lg-hover)}
+
+/* 统一网格：与 webapp 一致 —— 竖屏 2 列、横屏（html.ctl-2col）4 列。
+   主题切换 + 主题参数 + 系统参数各占 1 格：竖屏两列两行、横屏四列一行；
+   其余参数行仍跨 2 格（被 renderParamPanels() 搬进弹窗后主界面只剩这几枚）。 */
+.stage-top{
+  position:absolute;z-index:4;left:22px;top:calc(56px + env(safe-area-inset-top,0px));width:min(760px,calc(100% - 44px));
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;align-content:start;
+  max-height:calc(100% - 128px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding-right:2px;
+  transition:opacity .45s ease, transform .45s ease;
+}
+html.ctl-2col .stage-top{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stage-top::-webkit-scrollbar{width:0}
+.stage-top>.demo-bar-left,.stage-top>.demo-bar-tools{display:contents}
+.stage-top>.demo-bar-left>*,.stage-top>.demo-bar-tools>*{grid-column:span 2}
+/* 主题切换（.value-only）与两枚参数按钮各占 1 格 */
+.stage-top #themePreset,.stage-top .btn-row>button{grid-column:span 1}
+.stage-top.hidden{opacity:0;transform:translateY(-14px);pointer-events:none}
+/* 两列：控制区整体水平居中，每格自适应且最多 446px（900 = 446*2 + 8 间距）。
+   左右至少留 100px 边缘；居中靠 transform，隐藏态必须把 translateX 一起带上，否则淡出时会跳回左侧。 */
+html.ctl-2col .stage-top{
+  left:50%;transform:translateX(-50%);
+  width:min(900px,calc(100% - 200px));
+}
+html.ctl-2col .stage-top.hidden{transform:translateX(-50%) translateY(-14px)}
+/* 顶部圆钮组：展开/收起 + 全屏并列居中，四态显隐由 JS 统一驱动 */
+.round-tools{
+  position:absolute;z-index:6;left:50%;top:calc(12px + env(safe-area-inset-top,0px));
+  transform:translateX(-50%);display:flex;gap:8px;align-items:center;
+}
+.reveal-btn,.round-btn{
+  width:34px;height:34px;padding:0;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(16,20,34,.42);
+  color:rgba(255,255,255,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:.55;transition:opacity .2s ease,transform .28s ease,background .2s ease;
+}
+.reveal-btn:hover,.reveal-btn:focus-visible,.round-btn:hover,.round-btn:focus-visible{opacity:.95;background:rgba(24,28,48,.72);outline:none}
+.reveal-btn.hidden,.round-btn.hidden{opacity:0;pointer-events:none;transform:translateY(-10px)}
+.reveal-btn.peek,.round-btn.peek{opacity:.9}
+.reveal-btn svg,.round-btn svg{width:16px;height:16px;display:block}
+.reveal-btn .ico-collapse,.round-btn .ico-fs-out{display:none}
+html.ctl-open .reveal-btn .ico-expand{display:none}
+html.ctl-open .reveal-btn .ico-collapse{display:block}
+html.is-fullscreen .round-btn .ico-fs-in{display:none}
+html.is-fullscreen .round-btn .ico-fs-out{display:block}
+/* 精简态（接收未连通）：控制区只留模式切换 */
+.stage-top.lean .top-left>*:not(#modeRow){display:none !important}
+.stage-top.lean .stage-tools>*{display:none !important}
+.top-left{display:contents}
+.source-switch{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(8px)}
+.source-switch button{
+  border:0;background:transparent;color:rgba(255,255,255,.62);padding:7px 11px;border-radius:10px;font-size:12px;
+  transition:.2s;display:flex;align-items:center;gap:6px;white-space:nowrap;
+}
+.source-switch button:hover{color:#fff;background:rgba(255,255,255,.08)}
+/* 选中项同样不用蓝紫渐变：用更亮一档的玻璃区分 */
+.source-switch button.active{background:rgba(255,255,255,.18);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.stage-tools{display:contents}
+/* 主题参数 / 系统参数两枚按钮摊进 .stage-top 网格，各占 1 格 */
+.btn-row{display:contents}
+.btn-row>button{padding:0 8px}
+/* 网格里的每个控件都撑满所在格、等高对齐；modeRow 与滑块/下拉同规格 */
+.glass,.add-btn,.icon-btn,.source-switch{
+  min-width:0;width:100%;justify-content:space-between;
+}
+.glass{
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);
+  color:rgba(255,255,255,.72);border-radius:12px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:7px;
+}
+/* 鼓点强化已隐藏，强制压过 .glass 的 display:flex */
+#beatBoostRow[hidden]{display:none !important}
+/* 滑块/下拉框在单列、两列下都自适应撑满剩余空间（原来只写在窄屏媒体查询里，
+   大屏两列模式落回固定 66px/92px → 又短又居中、下拉框贴一侧） */
+.glass input[type=range]{flex:1 1 auto;width:auto;min-width:0;max-width:none}
+/* ---------- 滑块：自绘轨道，颜色统一到玻璃色 ----------
+   原生 accent-color 会把已填充段和滑块涂成系统强调色（蓝紫），跟玻璃控件格格不入。
+   --p 由脚本按当前值写入（见 enhanceRanges），用来画「已填充段」。 */
+input[type=range]{
+  -webkit-appearance:none;appearance:none;background:transparent;
+  height:16px;margin:0;cursor:pointer;--p:0%;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:4px;border-radius:999px;
+  background:linear-gradient(to right,
+    rgba(255,255,255,.82) 0,rgba(255,255,255,.82) var(--p),
+    rgba(255,255,255,.18) var(--p),rgba(255,255,255,.18) 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:13px;height:13px;margin-top:-4.5px;border-radius:50%;
+  background:#fff;border:1px solid rgba(255,255,255,.55);
+  box-shadow:0 1px 3px rgba(0,0,0,.45);
+}
+input[type=range]:focus{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{
+  box-shadow:0 0 0 3px rgba(255,255,255,.2),0 1px 3px rgba(0,0,0,.45);
+}
+/* 自定义配色取色器 */
+#paletteRow[hidden]{display:none !important}
+.palette-row{gap:5px}
+.palette-row input[type=color]{
+  flex:1 1 0;min-width:0;max-width:34px;height:22px;padding:0;
+  border:1px solid rgba(255,255,255,.24);border-radius:6px;background:transparent;cursor:pointer;
+}
+.palette-row input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+.palette-row input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+/* 流光速度滑块：仅在「流光」主题时显示，hidden 用 !important 保证覆盖 .glass 的 display:flex */
+#flowSpeedRow[hidden]{display:none !important}
+/* 换色时点下拉：仅在「节奏变换」主题时显示，同样要压过 .glass 的 display:flex */
+#rhythmModeRow[hidden]{display:none !important}
+/* 深浅色行：搬进系统参数前不显示 */
+#toneRow[hidden]{display:none !important}
+/* 经典推送模式下「性能」「延迟」不起作用，置灰提示 */
+.glass.dim{opacity:.4}
+.glass.dim select,.glass.dim input{cursor:not-allowed}
+.glass input[type=checkbox]{accent-color:#8b89ff;margin:0}
+.glass span{color:#fff;font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
+.glass select{flex:1 1 auto;min-width:0;max-width:none;background:transparent;border:0;outline:0;color:#fff;font-size:12px;cursor:pointer}
+.glass select option{background:#1b2033;color:#fff}
+/* ---------- 自绘下拉（替代原生 select 弹层） ----------
+   Android WebView 的 select 展开列表由系统控件渲染（Material 列表、水波纹、48dp 行高），
+   页面 CSS 够不着。这里把 select 退化成纯值容器（display:none），触发器与弹层全部自己画：
+   弹层挂在 body 上、position:fixed，不会被 overflow 容器裁切，下方放不下会自动向上翻转。 */
+.glass select.csel-native{display:none}
+.csel-trigger{
+  flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin:0;padding:0;background:transparent;border:0;outline:0;
+  font:inherit;font-size:12px;color:#fff;text-align:left;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.glass .csel-label{
+  flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  text-align:left;color:#fff;font-weight:400;
+}
+.csel-caret{flex:0 0 auto;width:13px;height:13px;opacity:.55;transition:transform .18s}
+.csel-trigger[aria-expanded="true"] .csel-caret{transform:rotate(180deg)}
+.csel-trigger:focus-visible{outline:1px solid rgba(140,140,255,.75);outline-offset:2px;border-radius:6px}
+/* 主题切换：只显示当前值，去掉前缀与下拉箭头，值居中（与 webapp 模式行一致） */
+.glass.value-only{justify-content:center}
+.glass.value-only .csel-trigger{justify-content:center}
+.glass.value-only .csel-label{text-align:center}
+.glass.value-only .csel-caret{display:none}
+.glass.value-only select{-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center}
+.glass.dim .csel-trigger{opacity:.5;cursor:not-allowed}
+.csel-pop{
+  position:fixed;z-index:45;display:none;flex-direction:column;gap:2px;padding:6px;
+  min-width:120px;border-radius:12px;border:1px solid rgba(255,255,255,.1);
+  /* 加深加实的磨砂底：压在高亮频谱上时选项仍能看清，仍透出模糊后的画面 */
+  background:rgba(12,16,32,.62);
+  backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);
+  box-shadow:0 18px 46px rgba(0,0,0,.65);color:#fff;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:none;
+  opacity:0;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease;
+}
+.csel-pop::-webkit-scrollbar{width:0}
+.csel-pop.show{display:flex;opacity:1;transform:none}
+.csel-opt{
+  display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:8px 9px;
+  border:0;border-radius:8px;background:transparent;color:rgba(255,255,255,.82);
+  font:inherit;font-size:12px;text-align:left;white-space:nowrap;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  /* 玻璃弹层压在高亮画面上时选项文字仍清晰 */
+  text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.55);
+}
+.csel-opt-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.csel-opt:hover,.csel-opt.active{background:rgba(255,255,255,.12);color:#fff}
+/* 选中项与其余选项统一为白玻璃高亮，不再用蓝色透明块；细描边用来区分选中态 */
+.csel-opt[aria-selected="true"]{
+  background:rgba(255,255,255,.14);color:#fff;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);
+}
+.csel-opt[aria-selected="true"]:hover,.csel-opt[aria-selected="true"].active{
+  background:rgba(255,255,255,.2);color:#fff;
+}
+.csel-opt[disabled],.csel-opt.is-disabled{opacity:.35;cursor:not-allowed}
+.csel-tick{flex:0 0 auto;font-size:11px;color:#a9a7ff}
+/* 主题下拉：和「模式」一样「名称 + 值 + 箭头」，候选左对齐（弹层与整行等宽） */
+/* 主题操作结果提示条——与模式按钮同款玻璃 */
+.theme-toast{
+  position:fixed;z-index:60;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%) translateY(8px);
+  max-width:min(520px,calc(100% - 32px));padding:9px 16px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);
+  color:rgba(255,255,255,.9);font-size:12px;line-height:1.5;text-align:center;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:0 14px 40px rgba(0,0,0,.45);
+  opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;
+}
+.theme-toast.show{opacity:1;transform:translateX(-50%)}
+.theme-toast.err{border-color:rgba(255,110,110,.45);color:#ffb4b4}
+/* 触摸设备：行更高一点，避免误触 */
+@media (pointer:coarse){
+  .csel-opt{padding:11px 10px;font-size:13px}
+  .csel-pop{padding:7px}
+}
+
+.add-btn{
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);
+  color:rgba(255,255,255,.82);border-radius:12px;padding:8px 12px;font-size:12px;display:flex;align-items:center;gap:7px;
+  transition:.2s;
+}
+.add-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+.add-btn svg{width:15px;height:15px}
+/* 末尾四个按钮保持与原来一致的半透明底色/边框，只补上与 .glass 同款的磨砂模糊：
+   高亮画面会被虚化而不再淹没文字，同时不改变按钮原有的玻璃外观。 */
+.icon-btn{
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);color:#fff;border-radius:12px;padding:8px;
+  display:grid;place-items:center;transition:.2s;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  /* 文字与模式切换按钮一致：不额外加暗描边。 */
+}
+.icon-btn svg{width:17px;height:17px}
+/* 行高统一：模式切换 / 下拉 / 滑块 / 文本按钮 / 图标按钮同高 */
+.glass,.add-btn,.icon-btn{height:var(--ctl-row-h)}
+.glass input[type=range]{height:16px;margin:0;vertical-align:middle}
+/* 全屏圆钮独立于控制区网格，四种模式都保持显示（显隐只跟随控制区四态） */
+
+.empty{
+  position:absolute;z-index:2;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;
+  transition:opacity .5s;
+}
+.empty.hide{opacity:0;visibility:hidden}
+.empty .ring{
+  width:104px;height:104px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;
+  border:1px dashed rgba(255,255,255,.25);color:rgba(255,255,255,.55);
+  animation:spin 12s linear infinite;
+}
+.empty .ring svg{width:38px;height:38px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty h2{color:rgba(255,255,255,.9);font-size:16px;margin:0 0 8px;font-weight:500}
+.empty p{color:rgba(255,255,255,.42);font-size:12px;margin:0}
+
+.player{
+  position:absolute;z-index:5;left:var(--ctl-x);bottom:20px;transform:var(--ctl-shift);
+  width:var(--ctl-w);
+  /* 与模式按钮 .glass 同款浅色半透明玻璃 */
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border-radius:16px;padding:10px 14px;color:#fff;
+  transition:opacity .45s ease, transform .45s ease;
+}
+.player.hidden{opacity:0;transform:var(--ctl-shift) translateY(14px);pointer-events:none}
+.player.off{display:none}
+.p-row{display:flex;align-items:center;gap:12px}
+.p-name{flex:0 1 200px;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:rgba(255,255,255,.9)}
+.p-count{font-size:11px;color:rgba(255,255,255,.45);margin-left:5px}
+.p-ctrl{display:flex;align-items:center;gap:6px}
+.p-ctrl button{border:0;background:rgba(255,255,255,.08);color:#fff;border-radius:9px;width:30px;height:30px;display:grid;place-items:center;font-size:12px;transition:.2s}
+.p-ctrl button:hover{background:rgba(255,255,255,.18)}
+/* 播放键与媒体条同款玻璃，不再是蓝色渐变 */
+.p-ctrl .p-play{
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  width:34px;height:34px;font-size:11px;
+}
+.p-ctrl .p-play:hover{background:rgba(255,255,255,.18)}
+.p-seek{flex:1;display:flex;align-items:center;gap:8px;min-width:120px;font-size:11px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
+.p-seek input[type=range]{flex:1;min-width:50px}
+.p-vol{display:flex;align-items:center;gap:6px}
+.p-vol button{border:0;background:transparent;color:rgba(255,255,255,.75);font-size:14px;cursor:pointer;padding:2px}
+.p-vol input[type=range]{width:62px}
+.p-list-btn{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.08);color:rgba(255,255,255,.8);border-radius:9px;padding:6px 9px;font-size:12px}
+.p-list-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+/* 播放列表浮层：与模式按钮同款玻璃（原深色实底和 toast 一起统一） */
+.track-list{display:none;position:absolute;right:14px;bottom:calc(100% + 8px);width:320px;max-height:250px;overflow:auto;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:12px;padding:6px}
+.track-list.show{display:block}
+.track-item{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;font-size:12px;cursor:pointer}
+.track-item:hover{background:rgba(255,255,255,.08)}
+.track-item.active{background:rgba(110,110,255,.24)}
+.track-item .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.88)}
+.track-item .del{border:0;background:transparent;color:rgba(255,255,255,.45);font-size:16px;line-height:1;padding:0 3px}
+.track-item .del:hover{color:#fff}
+.track-item.empty-item{color:rgba(255,255,255,.45);cursor:default}
+
+/* 系统音频模式下的媒体控制条：隐藏机制与播放条一致（3 秒自动淡出，移动鼠标/触摸唤回） */
+.sysbar{
+  position:absolute;z-index:5;left:var(--ctl-x);bottom:20px;transform:var(--ctl-shift);
+  width:var(--ctl-w);display:flex;align-items:center;gap:12px;
+  /* 与模式按钮 .glass 同款浅色半透明玻璃 */
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border-radius:16px;padding:8px 12px;color:#fff;
+  transition:opacity .45s ease, transform .45s ease;
+}
+.sysbar.hidden{opacity:0;transform:var(--ctl-shift) translateY(14px);pointer-events:none}
+.sysbar.off{display:none}
+.sb-info{flex:1;min-width:0;display:flex;align-items:center;gap:9px}
+.sb-eq{display:flex;align-items:flex-end;gap:2px;height:14px;flex:0 0 auto}
+.sb-eq i{display:block;width:2px;height:4px;border-radius:1px;background:linear-gradient(180deg,#8b6bff,#25d7f5);opacity:.45}
+.sb-eq.on i{opacity:1;animation:eq .9s ease-in-out infinite}
+.sb-eq.on i:nth-child(2){animation-delay:.18s}
+.sb-eq.on i:nth-child(3){animation-delay:.36s}
+.sb-eq.on i:nth-child(4){animation-delay:.10s}
+@keyframes eq{0%,100%{height:4px}50%{height:13px}}
+.sb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:rgba(255,255,255,.82)}
+.sb-ctrl{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.sb-ctrl button{border:0;background:rgba(255,255,255,.08);color:#fff;border-radius:9px;width:32px;height:32px;display:grid;place-items:center;font-size:12px;transition:.2s}
+.sb-ctrl button:hover{background:rgba(255,255,255,.18)}
+.sb-ctrl button:active{transform:scale(.94)}
+/* 系统媒体条播放键同样改为玻璃底 */
+.sb-ctrl .sb-play{
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  width:36px;height:36px;font-size:12px;
+}
+.sb-ctrl .sb-play:hover{background:rgba(255,255,255,.18)}
+
+/* ---------- 模式面板（服务 / 接收 / 关闭） ---------- */
+.panel{
+  position:absolute;z-index:6;overflow:auto;
+  border:1px solid rgba(255,255,255,.12);background:rgba(11,14,28,.74);backdrop-filter:blur(16px);
+  color:#fff;display:none;box-shadow:0 18px 50px rgba(0,0,0,.45);
+  transition:opacity .4s ease, transform .4s ease;
+}
+.panel.show{display:block}
+/* 空闲时随控制条一起淡出，鼠标移动再唤回 */
+.panel.fade{opacity:0;pointer-events:none}
+.panel h3{margin:0 0 6px;font-size:15px;font-weight:600;letter-spacing:.2px}
+/* 服务 / 接收面板：都贴在顶部控制条正下方，left / width 由 JS 直接取控制条的实际渲染盒
+   （--panel-x / --panel-y / --panel-w / --panel-h），所以不管窗口多宽多窄、控制条是
+   左对齐（宽屏）还是居中（窄屏、矮屏），首尾都与上面「模式 + 全屏」那一行严丝合缝。 */
+#serverPanel,#recvPanel{
+  left:var(--panel-x,22px);top:var(--panel-y,96px);transform:none;
+  width:var(--panel-w,760px);max-width:none;
+  max-height:var(--panel-h,calc(100% - 150px));
+  /* 与模式按钮 .glass 同款浅色半透明玻璃（覆盖 .panel 深色底） */
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+#serverPanel{padding:16px 18px;border-radius:16px}
+/* 接收面板：只有一行地址 + 连接/断开，比服务面板更紧凑 */
+#recvPanel{padding:10px 12px;border-radius:14px}
+#recvPanel .recv-form{margin:0}
+#recvPanel .recv-state{margin:6px 0 0;font-size:11px}
+#recvPanel .recv-state:empty{display:none}   /* 连上后不再占位，面板就是干净的一行 */
+.panel .tip{margin:0 0 16px;font-size:12px;color:rgba(255,255,255,.45);line-height:1.65}
+.panel-close{
+  position:absolute;top:8px;right:10px;width:28px;height:28px;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(255,255,255,.14);border-radius:9px;
+  background:rgba(255,255,255,.07);color:rgba(255,255,255,.72);
+  font-size:20px;line-height:1;transition:.2s
+}
+.panel-close:hover{background:rgba(255,255,255,.18);color:#fff}
+
+/* 文本按钮：更多 / 方案 / 全屏 */
+.text-btn{font-size:12px;font-weight:500;white-space:nowrap;letter-spacing:.02em;justify-content:center;line-height:1}
+/* 弹窗遮罩（更多参数 / 我的方案共用）：虚化外层控制区与画面并吃掉点击，点它不做任何事 */
+.panel-mask{
+  position:absolute;inset:0;z-index:20;
+  background:rgba(6,8,18,.42);
+  backdrop-filter:blur(10px) saturate(.9);-webkit-backdrop-filter:blur(10px) saturate(.9);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .18s ease,visibility 0s linear .18s;
+}
+.panel-mask.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease,visibility 0s}
+
+/* 主题参数 / 系统参数面板：整体居中，高度自适应内容（上限 100% - 32px） */
+#morePanel,#sysPanel{
+  left:50%;top:50%;bottom:auto;
+  /* 弹出/关闭统一缩放：JS 关闭时先加 .closing，动画结束再摘 .show */
+  transform:translate(-50%,-50%) scale(.9);z-index:21;
+  opacity:0;
+  width:min(420px,calc(100% - 32px));max-width:none;
+  max-height:calc(100% - 32px);
+  padding:18px 20px 16px;border-radius:16px;overflow:hidden;
+  /* 深色模式也用 .glass 同款玻璃，覆盖 .panel 的深色底 */
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:0 18px 46px rgba(0,0,0,.55);color:#fff;
+}
+#morePanel.show,#sysPanel.show{
+  display:flex;flex-direction:column;
+  opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;
+  animation:paramPanelIn .22s cubic-bezier(.2,.8,.3,1.15) both;
+}
+#morePanel.show.closing,#sysPanel.show.closing{
+  pointer-events:none;
+  animation:paramPanelOut .18s ease-in both;
+}
+@keyframes paramPanelIn{
+  from{opacity:0;transform:translate(-50%,-50%) scale(.88)}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1)}
+}
+@keyframes paramPanelOut{
+  from{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  to{opacity:0;transform:translate(-50%,-50%) scale(.9)}
+}
+/* 面板内各调节项之间留 10px 空隙；项数多时只在列表内部滚动，面板本身继续自适应高度 */
+.more-list{
+  display:flex;flex-direction:column;gap:10px;
+  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:none;padding:0 min(28px,8%);
+}
+.more-list::-webkit-scrollbar{width:0}
+.more-list>[data-param]{flex:0 0 auto;width:100%}
+/* 右上角工具组：只剩关闭 ×，标题给它让位 */
+#morePanel h3,#sysPanel h3{padding-right:34px;margin:0 0 16px}
+/* 统一风格弹窗：替代 window.alert / confirm / prompt */
+.modal-mask{
+  position:fixed;inset:0;z-index:50;display:none;place-items:center;
+  background:rgba(4,6,14,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)
+}
+.modal-mask.show{display:grid}
+.modal-card{
+  width:min(380px,calc(100% - 32px));border-radius:16px;padding:20px;
+  /* 与模式按钮同款玻璃（原来是深色实底，和 toast 一起统一） */
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:0 22px 60px rgba(0,0,0,.55);color:#fff
+}
+.modal-card h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.modal-card p{margin:0 0 14px;font-size:12px;line-height:1.65;color:rgba(255,255,255,.62);white-space:pre-wrap}
+.modal-card input{
+  width:100%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;
+  border-radius:10px;padding:10px 12px;font-size:13px;outline:0;margin:0 0 14px;transition:.2s
+}
+.modal-card input:focus{border-color:rgba(140,140,255,.75);background:rgba(255,255,255,.1)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px}
+.modal-actions button{
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:rgba(255,255,255,.82);
+  border-radius:10px;padding:9px 14px;font-size:12px;cursor:pointer;transition:.2s
+}
+.modal-actions button:hover{background:rgba(255,255,255,.18);color:#fff}
+/* 主按钮：不再用蓝色渐变，改成更亮一档的玻璃来区分主次 */
+.modal-actions button.primary{
+  border:1px solid rgba(255,255,255,.34);background:rgba(255,255,255,.18);color:#fff
+}
+.modal-actions button.primary:hover{background:rgba(255,255,255,.28)}
+.addr-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);margin-bottom:9px}
+.addr-row .k{flex:0 0 70px;font-size:11px;color:rgba(255,255,255,.5)}
+.addr-row .v{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#9fe8ff;word-break:break-all}
+.addr-row button{flex:0 0 auto;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:rgba(255,255,255,.8);border-radius:8px;padding:5px 9px;font-size:11px;transition:.2s}
+.addr-row button:hover{background:rgba(255,255,255,.18);color:#fff}
+.meta{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:rgba(255,255,255,.5);margin-top:14px}
+.meta b{color:#fff;font-weight:600}
+.recv-form{display:flex;gap:8px;margin:4px 0 12px}
+.recv-form input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:11px;padding:10px 12px;font-size:13px;outline:0;transition:.2s}
+.recv-form input:focus{border-color:rgba(140,140,255,.75);background:rgba(255,255,255,.1)}
+/* 连接按钮与「断开」同款玻璃，去掉蓝色渐变 */
+.recv-form button{
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  color:rgba(255,255,255,.86);border-radius:11px;padding:10px 16px;font-size:13px;transition:.2s;
+}
+.recv-form button:hover{background:rgba(255,255,255,.16);color:#fff}
+.recv-form button.ghost{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:rgba(255,255,255,.78);transition:.2s}
+.recv-form button.ghost:hover{background:rgba(255,255,255,.16);color:#fff}
+.recv-state{font-size:12px;color:rgba(255,255,255,.5);line-height:1.6;margin:0;word-break:break-all}
+.recv-state.ok{color:#7de3c0}
+.recv-state.err{color:#ff9aa8}
+.notice{position:absolute;z-index:3;inset:0;display:none;place-items:center;text-align:center;pointer-events:none}
+.notice.show{display:grid}
+.notice div{color:rgba(255,255,255,.3);font-size:13px;letter-spacing:.6px}
+
+/* 非「默认」模式不使用本地音源与播放器 */
+body:not([data-mode="local"]) #sources,
+body:not([data-mode="local"]) #addBtn,
+body:not([data-mode="local"]) #player,
+body:not([data-mode="local"]) #sysbar{display:none !important}
+/* 服务 / 关闭模式没有画面，隐藏外观调节与空状态提示 */
+body[data-mode="server"] .vis-ctl,
+body[data-mode="off"] .vis-ctl{display:none !important}
+body[data-mode="server"] #empty,
+body[data-mode="off"] #empty{display:none !important}
+
+@media(max-width:760px){
+  /* 竖屏：控制区居中，宽度与主题/系统面板一致 min(420px,100% - 32px)，左右只留窄边。
+     原先留 56px 空白是为垂直选项多时给触摸滑动，如今主界面选项少、不足以翻页，故放宽。
+     每行 1 个按钮（默认网格即为 1 列），位置避开屏幕圆角。 */
+  .stage-top{left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top,0px));
+    width:min(420px,calc(100% - 32px));max-height:calc(100% - 132px);padding-right:2px}
+  .stage-top.hidden{transform:translateX(-50%) translateY(-14px)}
+  /* 纵向手势交给滚动容器，横向手势仍归滑块，避免上下滑时误改数值 */
+  .stage-top input[type=range],.stage-top select{touch-action:pan-y}
+  .source-switch button{flex:1;justify-content:center;padding:8px;font-size:12px}
+  .glass{padding:8px 11px;font-size:12px}
+  .glass input[type=range]{flex:1;width:auto;max-width:none}
+  .glass select{flex:1;max-width:none}
+  .glass span{min-width:26px}
+  .add-btn{justify-content:center;padding:10px}
+  .icon-btn{justify-content:center;padding:0 10px}
+
+  /* 播放条分两行：歌名+控制+列表 / 进度条，避免挤在一起；宽度跟随控制区 */
+  .player{bottom:12px;padding:11px 12px}
+  .p-row{flex-wrap:wrap;gap:9px}
+  .p-name{flex:1 1 100%;text-align:center;font-size:13px}
+  .p-ctrl{flex:0 0 auto;order:1}
+  .p-ctrl button{width:38px;height:38px;font-size:14px}
+  .p-ctrl .p-play{width:42px;height:42px;font-size:13px}
+  .p-list-btn{order:2;margin-left:auto;padding:9px 12px;font-size:13px}
+  .p-seek{flex:1 1 100%;order:3;min-width:0}
+  .p-vol{display:none}
+  .track-list{right:10px;left:10px;width:auto;max-height:200px}
+
+  /* 系统媒体控制条：窄屏按钮放大、上移，避开手机屏幕大圆角和底部安全区 */
+  .sysbar{bottom:calc(50px + env(safe-area-inset-bottom,0px));padding:9px 12px;gap:8px}
+  .sb-ctrl button{width:38px;height:38px;font-size:14px}
+  .sb-ctrl .sb-play{width:42px;height:42px;font-size:13px}
+}
+
+/* 竖屏参数面板：略放宽、收内边距，选项比主界面按钮更宽 */
+@media(max-width:760px) and (orientation:portrait){
+  #morePanel,#sysPanel{
+    width:min(460px,calc(100% - 20px));
+    padding-left:16px;padding-right:16px;
+  }
+  .more-list{padding-left:0;padding-right:0}
+}
+
+/* 很窄的视口：地址行改成「标签 + 复制」一行、地址独占下方一行。
+   否则地址在 70px 标签右侧折成两行，右侧的复制按钮会被挤到垂直中间，看起来像错行。 */
+@media(max-width:600px){
+  .addr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px}
+  .addr-row .k{grid-column:1;grid-row:1;flex:none}
+  .addr-row button{grid-column:2;grid-row:1;justify-self:end;align-self:center}
+  .addr-row .v{grid-column:1 / span 2;grid-row:2;word-break:break-all;font-size:11px}
+  /* 接收面板：地址框独占一行，连接/断开挪到下一行，不再挤成一条 */
+  .recv-form{flex-wrap:wrap}
+  .recv-form input{flex:1 1 160px}
+  #serverPanel{padding:14px 14px}
+}
+
+/* 横屏矮屏：控制区继续用统一网格（1 列 / ctl-2col 时 2 列），这里只做位置与紧凑尺寸兜底。
+   播放条贴底单行常驻，保证高度很小时也能看见并操作。 */
+@media(max-height:540px) and (orientation:landscape){
+  /* 横屏左右各留 ≥100px 空白作为上下滑动区：小屏横屏不再几乎占满整宽 */
+  .stage-top{left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top,0px));
+    width:min(560px,calc(100% - 200px));max-height:calc(100% - 118px)}
+  .stage-top.hidden{transform:translateX(-50%) translateY(-14px)}
+  /* 双列优先级更高，必须同等选择器覆盖；两列要放控件，宽度给到 720px */
+  html.ctl-2col .stage-top{width:min(720px,calc(100% - 200px))}
+  .glass{padding:6px 8px;font-size:11px;min-width:0;white-space:nowrap}
+  .icon-btn{padding:0 8px}
+  .glass input[type=range]{flex:1 1 auto;width:auto;min-width:0;max-width:none}
+  .glass select{flex:1;min-width:0;max-width:none}
+  .glass span{min-width:20px}
+
+  .player{bottom:8px;padding:8px 10px;border-radius:12px}
+  .player.hidden{transform:var(--ctl-shift) translateY(8px)}  /* 横屏只改位移方向，仍随控制区一起隐藏 */
+  .p-row{flex-wrap:nowrap;gap:8px}
+  .p-name{flex:0 1 120px;text-align:left;font-size:11px}
+  .p-ctrl{flex:0 0 auto;order:0}
+  .p-ctrl button{width:32px;height:32px;font-size:12px}
+  .p-ctrl .p-play{width:36px;height:36px;font-size:12px}
+  .p-list-btn{order:0;margin-left:0;padding:7px 9px;font-size:11px;white-space:nowrap}
+  .p-seek{flex:1 1 auto;order:0;min-width:70px;font-size:10px}
+  .p-vol{display:none}
+  .track-list{left:auto;right:8px;width:min(320px,calc(100% - 16px));max-height:170px;bottom:calc(100% + 6px)}
+
+  /* 横屏空间很小时与控制条一致：常驻可见，只做位移避免遮挡 */
+  .sysbar{bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:6px 10px;border-radius:12px}
+  .sysbar.hidden{transform:var(--ctl-shift) translateY(8px);opacity:1;pointer-events:auto}
+  .sb-ctrl button{width:32px;height:32px;font-size:12px}
+  .sb-ctrl .sb-play{width:36px;height:36px;font-size:12px}
+}
+
+/* ================= 浅色（日间）配色 =================
+   只覆盖颜色，不动任何几何：几何全在 --ctl-* 变量与网格里。
+   浅色下玻璃改成「白磨砂」：底色提亮、边框转深、文字转深蓝灰，
+   阴影从黑色改偏蓝的淡影，避免在白底上糊成一团脏灰。
+   水波这类效果要的「白云碧水 / 蓝天白波」靠 .stage 的浅色背景
+   （每个主题有独立 bgLight）加浅色水色档位实现，这里只管 UI。 */
+html[data-tone="light"]{
+  --lg-bg:rgba(255,255,255,.72);
+  --lg-bg-hi:rgba(255,255,255,.92);
+  --lg-border:rgba(24,38,74,.13);
+  --lg-border-hi:rgba(24,38,74,.22);
+  --lg-ink:#1b2338;
+  --lg-ink-2:rgba(27,35,56,.68);
+  --lg-ink-3:rgba(27,35,56,.46);
+  --lg-hover:rgba(24,38,74,.07);
+  --lg-fill:rgba(24,38,74,.05);
+  --lg-shadow:0 14px 40px rgba(30,50,90,.16);
+}
+html[data-tone="light"] body{background:#eef3fb}
+/* 网格纹理：白线在白底上看不见，换成极淡的蓝灰线 */
+html[data-tone="light"] .stage::after{
+  background-image:linear-gradient(rgba(30,60,120,.06) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(30,60,120,.06) 1px,transparent 1px);
+}
+html[data-tone="light"] .glow{opacity:.10}
+html[data-tone="light"] .stage.drag::before{border-color:rgba(108,100,230,.55);background:rgba(108,100,230,.06)}
+
+/* 顶部显隐圆钮 */
+html[data-tone="light"] .reveal-btn,
+html[data-tone="light"] .round-btn{border-color:var(--lg-border);background:rgba(255,255,255,.72);color:var(--lg-ink-2)}
+html[data-tone="light"] .reveal-btn:hover,
+html[data-tone="light"] .reveal-btn:focus-visible,
+html[data-tone="light"] .round-btn:hover,
+html[data-tone="light"] .round-btn:focus-visible{background:#fff;color:var(--lg-ink)}
+
+/* 音源切换（已停用，保留样式一致） */
+html[data-tone="light"] .source-switch{background:var(--lg-bg);border-color:var(--lg-border)}
+html[data-tone="light"] .source-switch button{color:var(--lg-ink-2)}
+html[data-tone="light"] .source-switch button:hover{color:var(--lg-ink);background:var(--lg-hover)}
+html[data-tone="light"] .source-switch button.active{background:var(--lg-bg-hi);color:var(--lg-ink);box-shadow:0 6px 16px rgba(30,50,90,.18)}
+
+/* 控制区玻璃行 / 按钮 */
+html[data-tone="light"] .glass,
+html[data-tone="light"] .add-btn,
+html[data-tone="light"] .icon-btn{
+  border-color:var(--lg-border);background:var(--lg-bg);color:var(--lg-ink-2);
+}
+html[data-tone="light"] .glass span{color:var(--lg-ink)}
+html[data-tone="light"] .glass select{color:var(--lg-ink)}
+html[data-tone="light"] .glass select option{background:#fff;color:#1b2338}
+/* 滑块在浅色下换成深灰白轨道：白填充在白玻璃上看不见 */
+html[data-tone="light"] input[type=range]::-webkit-slider-runnable-track{
+  background:linear-gradient(to right,
+    rgba(28,36,58,.6) 0,rgba(28,36,58,.6) var(--p),
+    rgba(28,36,58,.14) var(--p),rgba(28,36,58,.14) 100%);
+  box-shadow:inset 0 0 0 1px rgba(28,36,58,.06);
+}
+html[data-tone="light"] input[type=range]::-webkit-slider-thumb{
+  background:#fff;border-color:rgba(28,36,58,.3);
+  box-shadow:0 1px 3px rgba(30,50,90,.3);
+}
+html[data-tone="light"] .glass input[type=checkbox]{accent-color:#5b5ce6}
+html[data-tone="light"] .glass.dim{opacity:.5}
+html[data-tone="light"] .palette-row input[type=color]{border-color:var(--lg-border-hi)}
+html[data-tone="light"] .add-btn:hover,
+html[data-tone="light"] .icon-btn:hover{background:var(--lg-bg-hi);color:var(--lg-ink)}
+
+/* 自绘下拉：触发器与弹层 */
+html[data-tone="light"] .csel-trigger,
+html[data-tone="light"] .glass .csel-label{color:var(--lg-ink)}
+html[data-tone="light"] .csel-trigger:focus-visible{outline-color:rgba(91,92,230,.7)}
+html[data-tone="light"] .csel-pop{
+  border-color:var(--lg-border);background:rgba(250,252,255,.92);
+  backdrop-filter:blur(24px) saturate(130%);-webkit-backdrop-filter:blur(24px) saturate(130%);
+  box-shadow:var(--lg-shadow);color:var(--lg-ink);
+}
+html[data-tone="light"] .csel-opt{color:var(--lg-ink-2);text-shadow:none}
+html[data-tone="light"] .csel-opt:hover,
+html[data-tone="light"] .csel-opt.active{background:var(--lg-hover);color:var(--lg-ink)}
+/* 选中项也用同款白玻璃，只用细描边区分，去掉蓝色透明高亮 */
+html[data-tone="light"] .csel-opt[aria-selected="true"]{
+  background:var(--lg-hover);color:var(--lg-ink);
+  box-shadow:inset 0 0 0 1px var(--lg-border);
+}
+html[data-tone="light"] .csel-opt[aria-selected="true"]:hover,
+html[data-tone="light"] .csel-opt[aria-selected="true"].active{background:var(--lg-hover);color:var(--lg-ink)}
+html[data-tone="light"] .csel-tick{color:#5b54e0}
+html[data-tone="light"] .theme-toast{
+  border-color:var(--lg-border);background:var(--lg-bg);
+  color:var(--lg-ink);box-shadow:var(--lg-shadow);
+}
+html[data-tone="light"] .theme-toast.err{border-color:rgba(214,64,64,.45);color:#b32b3f}
+
+/* 空状态 */
+html[data-tone="light"] .empty .ring{border-color:var(--lg-border-hi);color:var(--lg-ink-3)}
+html[data-tone="light"] .empty h2{color:var(--lg-ink)}
+html[data-tone="light"] .empty p{color:var(--lg-ink-2)}
+html[data-tone="light"] .notice div{color:var(--lg-ink-3)}
+
+/* 播放条 / 系统媒体条 */
+html[data-tone="light"] .player,
+html[data-tone="light"] .sysbar{
+  border-color:var(--lg-border);background:var(--lg-bg);color:var(--lg-ink);
+}
+html[data-tone="light"] .p-name,
+html[data-tone="light"] .sb-name{color:var(--lg-ink)}
+html[data-tone="light"] .p-count,
+html[data-tone="light"] .p-seek{color:var(--lg-ink-3)}
+html[data-tone="light"] .p-ctrl button,
+html[data-tone="light"] .sb-ctrl button{background:var(--lg-fill);color:var(--lg-ink)}
+html[data-tone="light"] .p-ctrl button:hover,
+html[data-tone="light"] .sb-ctrl button:hover{background:var(--lg-hover)}
+/* 播放键的玻璃边框在浅色下跟随 --lg-border */
+html[data-tone="light"] .p-ctrl .p-play,
+html[data-tone="light"] .sb-ctrl .sb-play{border-color:var(--lg-border)}
+html[data-tone="light"] .p-vol button{color:var(--lg-ink-2)}
+html[data-tone="light"] .p-list-btn{border-color:var(--lg-border);background:var(--lg-fill);color:var(--lg-ink-2)}
+html[data-tone="light"] .p-list-btn:hover{background:var(--lg-hover);color:var(--lg-ink)}
+html[data-tone="light"] .track-list{border-color:var(--lg-border);background:var(--lg-bg);box-shadow:var(--lg-shadow)}
+html[data-tone="light"] .track-item:hover{background:var(--lg-hover)}
+html[data-tone="light"] .track-item.active{background:rgba(110,110,255,.16)}
+html[data-tone="light"] .track-item .tn{color:var(--lg-ink)}
+html[data-tone="light"] .track-item .del{color:var(--lg-ink-3)}
+html[data-tone="light"] .track-item .del:hover{color:#c22a44}
+html[data-tone="light"] .track-item.empty-item{color:var(--lg-ink-3)}
+
+/* 面板（服务 / 接收 / 方案） */
+html[data-tone="light"] .panel{
+  border-color:var(--lg-border);background:rgba(255,255,255,.9);
+  color:var(--lg-ink);box-shadow:var(--lg-shadow);
+}
+/* 服务 / 接收信息面板与模式按钮同款玻璃底 */
+html[data-tone="light"] #serverPanel,
+html[data-tone="light"] #recvPanel{background:var(--lg-bg)}
+/* 主题参数 / 系统参数面板同样改成白玻璃，与模式按钮一致 */
+html[data-tone="light"] #morePanel,
+html[data-tone="light"] #sysPanel{background:var(--lg-bg);color:var(--lg-ink)}
+html[data-tone="light"] .panel .tip{color:var(--lg-ink-2)}
+html[data-tone="light"] .addr-row{background:var(--lg-fill);border-color:var(--lg-border)}
+html[data-tone="light"] .addr-row .k{color:var(--lg-ink-3)}
+html[data-tone="light"] .addr-row .v{color:#0b6f9c}
+html[data-tone="light"] .addr-row button{border-color:var(--lg-border);background:rgba(255,255,255,.92);color:var(--lg-ink-2)}
+html[data-tone="light"] .addr-row button:hover{background:var(--lg-hover);color:var(--lg-ink)}
+html[data-tone="light"] .meta{color:var(--lg-ink-3)}
+html[data-tone="light"] .meta b{color:var(--lg-ink)}
+html[data-tone="light"] .recv-form input{border-color:var(--lg-border);background:rgba(255,255,255,.92);color:var(--lg-ink)}
+html[data-tone="light"] .recv-form input:focus{border-color:rgba(91,92,230,.7);background:#fff}
+/* 连接按钮浅色玻璃：与 ghost（断开）同参数 */
+html[data-tone="light"] .recv-form button{border-color:var(--lg-border);background:var(--lg-fill);color:var(--lg-ink)}
+html[data-tone="light"] .recv-form button:hover{background:var(--lg-hover);color:var(--lg-ink)}
+html[data-tone="light"] .recv-form button.ghost{border-color:var(--lg-border);background:var(--lg-fill);color:var(--lg-ink-2)}
+html[data-tone="light"] .recv-form button.ghost:hover{background:var(--lg-hover);color:var(--lg-ink)}
+html[data-tone="light"] .recv-state{color:var(--lg-ink-2)}
+html[data-tone="light"] .recv-state.ok{color:#0d8a63}
+html[data-tone="light"] .recv-state.err{color:#c22a44}
+
+/* 方案弹窗 */
+html[data-tone="light"] .panel-close{border-color:var(--lg-border);background:var(--lg-fill);color:var(--lg-ink-2)}
+html[data-tone="light"] .panel-close:hover{background:var(--lg-hover);color:var(--lg-ink)}
+
+/* 更多参数面板 */
+html[data-tone="light"] .panel-mask{background:rgba(214,224,242,.55)}
+html[data-tone="light"] .more-empty{color:var(--lg-ink-3)}
+
+/* 统一弹窗 */
+html[data-tone="light"] .modal-mask{background:rgba(214,225,242,.62)}
+html[data-tone="light"] .modal-card{
+  border-color:var(--lg-border);background:var(--lg-bg);
+  box-shadow:0 22px 60px rgba(30,50,90,.22);color:var(--lg-ink);
+}
+html[data-tone="light"] .modal-card p{color:var(--lg-ink-2)}
+html[data-tone="light"] .modal-card input{border-color:var(--lg-border);background:rgba(255,255,255,.94);color:var(--lg-ink)}
+html[data-tone="light"] .modal-card input:focus{border-color:rgba(91,92,230,.7);background:#fff}
+html[data-tone="light"] .modal-actions button{border-color:var(--lg-border);background:var(--lg-fill);color:var(--lg-ink-2)}
+html[data-tone="light"] .modal-actions button:hover{background:var(--lg-hover);color:var(--lg-ink)}
+html[data-tone="light"] .modal-actions button.primary{border-color:var(--lg-border-hi);background:var(--lg-bg-hi);color:var(--lg-ink)}
+html[data-tone="light"] .modal-actions button.primary:hover{background:#fff}
+
+/* demo 页专属：底部提示与返回链接（内联样式定义，浅色下要一起翻色） */
+html[data-tone="light"] .demo-tip{color:rgba(27,35,56,.46)}
+html[data-tone="light"] .demo-home{color:var(--lg-ink-2)}
+html[data-tone="light"] .demo-home:hover{background:var(--lg-hover);color:var(--lg-ink)}

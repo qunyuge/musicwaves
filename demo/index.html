@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<title>在线体验 · MusicWaves</title>
+<script>
+  (function(){
+    var ua = navigator.userAgent || '';
+    var mobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua);
+    function sync(){
+      var compact = mobile || window.innerWidth < 1100;
+      document.documentElement.classList.toggle('compact', compact);
+      var portrait = window.innerHeight > window.innerWidth;
+      var dpr = window.devicePixelRatio || 1;
+      var sw = (screen.width || window.innerWidth) * dpr;
+      var sh = (screen.height || window.innerHeight) * dpr;
+      var wide = !portrait && Math.max(sw, sh) >= 1920 && Math.min(sw, sh) >= 1080;
+      document.documentElement.classList.toggle('ctl-2col', wide);
+    }
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', function(){ setTimeout(sync, 150); });
+  })();
+</script>
+<link rel="stylesheet" href="index.css?v=7" />
+<style>
+  /* 在线体验页专属：返回链接与提示 */
+  .demo-home{
+    text-decoration:none;color:rgba(255,255,255,.72);
+    /* 与「添加音乐」按钮同高：两者都靠内容撑高，padding/svg 必须一致 */
+    padding:8px 12px;
+    transition:background .2s,color .2s;
+  }
+  .demo-home:hover{background:rgba(255,255,255,.16);color:#fff}
+  .demo-home svg{width:15px;height:15px;margin-right:1px}
+  .demo-tip{
+    position:absolute;z-index:4;left:50%;bottom:calc(104px + env(safe-area-inset-bottom,0px));
+    transform:translateX(-50%);
+    font-size:11px;letter-spacing:.04em;color:rgba(255,255,255,.34);
+    pointer-events:none;white-space:nowrap;
+    transition:opacity .45s ease;
+  }
+  .demo-tip.hide{opacity:0}
+
+  .demo-bar{
+    position:absolute;z-index:4;left:var(--ctl-x);top:var(--ctl-top);width:var(--ctl-w);transform:var(--ctl-shift);
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;align-content:start;
+    max-height:calc(100% - var(--ctl-top) - var(--ctl-bottom-space));
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+    transition:opacity .45s ease, transform .45s ease;
+  }
+  html.ctl-2col .demo-bar{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .demo-bar::-webkit-scrollbar{width:0}
+  .demo-bar>.demo-bar-left,.demo-bar>.demo-bar-tools{display:contents}
+  .demo-bar .demo-bar-left>*,.demo-bar .demo-bar-tools>*{grid-column:span 2}
+  .demo-bar .btn-row{
+    grid-column:span 2;display:grid;gap:8px;min-width:0;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  html.ctl-2col .demo-bar .btn-row{grid-column:span 4;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .demo-bar .btn-row>button{padding:0 8px}
+  .demo-bar .glass,.demo-bar .add-btn,.demo-bar .icon-btn{
+    min-width:0;width:100%;justify-content:space-between;
+  }
+  .demo-bar .icon-btn{justify-content:center}
+  .demo-bar .add-btn{justify-content:flex-start}
+  .demo-bar .demo-home{justify-content:flex-start}
+  .demo-bar.hidden{opacity:0;transform:var(--ctl-shift) translateY(-14px);pointer-events:none}
+  .demo-bar input[type=range],.demo-bar select{touch-action:pan-y}
+  .demo-bar-left,.demo-bar-tools{display:contents}
+
+  html.compact{
+    --ctl-x:50%;
+    --ctl-w:min(600px,calc(100% - 112px));
+    --ctl-shift:translateX(-50%);
+    --ctl-bottom-space:calc(144px + env(safe-area-inset-bottom,0px));
+    --ctl-row-h:34px;
+    --media-bottom:12px;
+  }
+  .demo-bar{-webkit-overflow-scrolling:touch}
+  .compact .demo-bar .glass{padding:8px 11px;font-size:12px}
+  .compact .demo-bar .glass input[type=range]{flex:1;width:auto;max-width:none;min-width:0}
+  .compact .demo-bar .glass select{flex:1;max-width:none;min-width:0}
+  .compact .demo-bar .glass span{min-width:26px}
+  .compact .demo-tip{display:none}
+
+  @media(max-width:1099px), (max-height:540px) and (orientation:landscape){
+    :root,html.ctl-2col{
+      --ctl-x:50%;
+      --ctl-w:min(600px,calc(100% - 112px));
+      --ctl-shift:translateX(-50%);
+      --ctl-bottom-space:calc(144px + env(safe-area-inset-bottom,0px));
+      --ctl-row-h:34px;
+      --media-bottom:12px;
+    }
+    .demo-bar{-webkit-overflow-scrolling:touch}
+    .demo-bar .glass{padding:8px 11px;font-size:12px}
+    .demo-bar .glass input[type=range]{flex:1;width:auto;max-width:none;min-width:0}
+    .demo-bar .glass select{flex:1;max-width:none;min-width:0}
+    .demo-bar .glass span{min-width:26px}
+    .demo-tip{display:none}
+  }
+  @media(max-width:760px){
+    .demo-bar{top:calc(56px + env(safe-area-inset-top,0px))}
+  }
+  @media(max-height:540px) and (orientation:landscape){
+    :root,html.ctl-2col,html.compact{
+      --ctl-x:50%;
+      --ctl-w:min(560px,calc(100% - 200px));
+      --ctl-shift:translateX(-50%);
+      --ctl-bottom-space:calc(74px + env(safe-area-inset-bottom,0px));
+      --ctl-row-h:30px;
+      --media-bottom:8px;
+    }
+    html.ctl-2col,html.compact.ctl-2col{--ctl-w:min(720px,calc(100% - 200px))}
+  }
+</style>
+</head>
+<body data-mode="local">
+<audio id="audio" preload="metadata" style="display:none"></audio>
+<input type="file" id="fileInput" multiple hidden />
+
+<section class="stage" id="stage">
+  <canvas id="viz"></canvas>
+  <div class="glow" id="glow"></div>
+  <div class="round-tools">
+    <button class="reveal-btn" id="revealBtn" type="button" title="展开控制" aria-label="展开控制" aria-expanded="false">
+      <svg class="ico-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6M6 4l6 6 6-6"/></svg>
+      <svg class="ico-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6M6 20l6-6 6 6"/></svg>
+    </button>
+    <button class="round-btn" id="fullscreen" type="button" title="全屏" aria-label="全屏">
+      <svg class="ico-fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
+      <svg class="ico-fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3"/></svg>
+    </button>
+  </div>
+
+  <div class="empty" id="empty">
+    <div>
+      <div class="ring">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-bar" id="stageTop">
+    <div class="demo-bar-left">
+      <a class="glass demo-home" href="../index.html" title="返回介绍页">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        返回介绍
+      </a>
+      <button class="add-btn" id="addBtn" title="添加本地音乐">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>添加音乐
+      </button>
+    </div>
+    <div class="demo-bar-tools">
+      <!-- 主题下拉 -->
+      <label class="glass vis-ctl value-only" title="主题：切换整套主题参数"><select id="themePreset">
+        <option value="custom">自定义</option>
+      </select></label>
+      <label class="glass vis-ctl" data-param="theme">配色 <select id="theme">
+        <option value="neon">霓虹</option>
+        <option value="mint">薄荷</option>
+        <option value="peach">蜜桃</option>
+        <option value="lemon">柠檬</option>
+        <option value="sky">天空</option>
+        <option value="lavender">薰衣草</option>
+        <option value="matcha">抹茶</option>
+        <option value="flow" selected>流光变换</option>
+        <option value="rhythm">节奏变换</option>
+        <option value="custom">自定义配色</option>
+      </select></label>
+      <label class="glass vis-ctl" data-param="theme" id="rhythmModeRow" title="换色时点：底鼓 / 军鼓 / 底鼓+军鼓 / 融合（柱子整体起伏原理）" hidden>换色时点 <select id="rhythmMode">
+        <option value="kick">底鼓</option>
+        <option value="snare">军鼓</option>
+        <option value="kick_snare" selected>底鼓+军鼓</option>
+        <option value="fusion">融合</option>
+      </select></label>
+      <div class="glass vis-ctl" data-param="theme" id="flowSpeedRow" title="往左调节变换慢，往右调节变换快" hidden>换色速度 <input type="range" id="flowSpeed" min="5" max="100" step="1" value="40" title="往左调节变换慢，往右调节变换快" /><span id="flowSpeedValue">40</span></div>
+      <div class="glass vis-ctl palette-row" data-param="theme" id="paletteRow" title="自定义配色" hidden>配色
+        <input type="color" id="pal0" value="#ff5ac8" title="主色 1" />
+        <input type="color" id="pal1" value="#8b6bff" title="主色 2" />
+        <input type="color" id="pal2" value="#25d7f5" title="主色 3" />
+        <input type="color" id="palGlow" value="#7f82ff" title="光晕" />
+      </div>
+      <label class="glass vis-ctl" data-param="layout">分布 <select id="layout">
+        <option value="linear">线性</option>
+        <option value="mirror">镜像</option>
+        <option value="bell" selected>加权</option>
+        <option value="both">镜像+加权</option>
+      </select></label>
+      <label class="glass vis-ctl" data-param="fps">帧率 <input type="range" id="fps" min="30" max="165" step="15" value="165" /><span id="fpsValue">165</span></label>
+      <label class="glass vis-ctl" data-param="style">律动 <input type="range" id="style" min="0" max="70" step="1" value="10" /><span id="styleValue">10</span></label>
+      <label class="glass vis-ctl" data-param="fall" title="衰落速度">回落 <input type="range" id="fall" min="0" max="100" step="5" value="10" /><span id="fallValue">847ms</span></label>
+      <label class="glass vis-ctl" data-param="bars">柱数 <input type="range" id="bars" min="16" max="128" step="4" value="100" /><span id="barValue">100</span></label>
+      <label class="glass vis-ctl" data-param="sensitivity">灵敏度 <input type="range" id="sensitivity" min="0.5" max="2.5" step="0.1" value="0.8" /><span id="sensitivityValue">0.8</span></label>
+      <label class="glass vis-ctl" data-param="contrast" title="高低差距">对比度 <input type="range" id="contrast" min="0" max="100" step="5" value="65" /><span id="contrastValue">65</span></label>
+      <label class="glass vis-ctl" data-param="beatBoost" id="beatBoostRow" title="检测到鼓点时额外放大" hidden>鼓点强化 <input type="range" id="beatBoost" min="0" max="100" step="5" value="100" /><span id="beatValue">100</span></label>
+      <label class="glass" id="toneRow" data-param="tone" hidden>界面 <select id="toneSelect">
+        <option value="dark">深色</option>
+        <option value="light">浅色</option>
+      </select></label>
+      <div class="btn-row">
+        <button class="icon-btn vis-ctl text-btn" id="moreBtn" title="主题参数" aria-label="主题参数">主题参数</button>
+        <button class="icon-btn vis-ctl text-btn" id="sysBtn" title="系统参数" aria-label="系统参数">系统参数</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-tip" id="demoTip">本机解析 · 不会上传</div>
+
+  <div class="view-hud" id="viewHud" aria-hidden="true">
+    <button class="vh-reset" id="viewReset" type="button" title="恢复原点位置" aria-label="恢复原点位置"> 复 位 </button>
+  </div>
+
+  <div class="theme-toast" id="profileMsg" role="status" aria-live="polite"></div>
+
+  <div class="panel-mask" id="panelMask"></div>
+
+  <div class="panel" id="morePanel">
+    <button class="panel-close" id="moreClose" title="关闭" aria-label="关闭主题参数">×</button>
+    <h3>主题参数</h3>
+    <div class="more-list" id="moreParamList"></div>
+  </div>
+
+  <div class="panel" id="sysPanel">
+    <button class="panel-close" id="sysClose" title="关闭" aria-label="关闭系统参数">×</button>
+    <h3>系统参数</h3>
+    <div class="more-list" id="sysParamList"></div>
+  </div>
+
+  <div class="player" id="player">
+    <div class="p-row">
+      <div class="p-name"><span id="pName">未选择音乐</span><span class="p-count" id="pCount"></span></div>
+      <div class="p-ctrl">
+        <button id="prevBtn" title="上一首">⏮</button>
+        <button id="playBtn" class="p-play" title="播放 / 暂停（空格）">▶</button>
+        <button id="nextBtn" title="下一首">⏭</button>
+      </div>
+      <div class="p-seek"><span id="curTime">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" /><span id="durTime">0:00</span></div>
+      <div class="p-vol"><button id="muteBtn" title="静音">🔊</button><input type="range" id="vol" min="0" max="1" step="0.01" value="0.85" /></div>
+      <button class="p-list-btn" id="listBtn" title="播放列表">☰ 列表</button>
+    </div>
+    <div class="track-list" id="trackList"></div>
+  </div>
+</section>
+
+<div class="modal-mask" id="waveModal">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="waveModalTitle">
+    <h3 id="waveModalTitle">提示</h3>
+    <p id="waveModalMsg"></p>
+    <input id="waveModalInput" type="text" autocomplete="off" spellcheck="false" hidden />
+    <div class="modal-actions">
+      <button id="waveModalCancel">取消</button>
+      <button id="waveModalOk" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=5"></script>
+</body>
+</html>
