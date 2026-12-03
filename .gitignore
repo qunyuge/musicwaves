@@ -4,3 +4,7 @@ dev&other
 .workbuddy
 UnInstall.exe
 WaveGuard.exe
+build
+dist
+obj
+bin
