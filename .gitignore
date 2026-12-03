@@ -8,3 +8,6 @@ build
 dist
 obj
 bin
+/src/WaveData/WaveWidget/WaveWidget.pdb
+/src/WaveData/WaveWidget/WaveWidget.dll
+/src/WaveData/WaveWidget/WaveWidget.exe
