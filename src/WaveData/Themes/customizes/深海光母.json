@@ -1,0 +1,34 @@
+{
+  "format": "musicwave-theme-plugin",
+  "version": 1,
+  "tone": "dark",
+  "id": "abyssal-jelly",
+  "name": "深海光母",
+  "description": "半透明水母随低频一呼一吸，触手按频段摆动，浮游微光缓缓上升，像一片会发光的海。",
+  "settings": {
+    "effect": "jelly",
+    "layout": "bell",
+    "theme": "flow",
+    "style": "22",
+    "fall": "28",
+    "sensitivity": "1",
+    "contrast": "72",
+    "bars": "100",
+    "flowSpeed": "26"
+  },
+  "palette": {
+    "c0": "#7ef0d0",
+    "c1": "#69b7ff",
+    "c2": "#c39bff",
+    "glow": "#77d8e8"
+  },
+  "style": {
+    "bgDark": "radial-gradient(1000px 600px at 50% 100%,rgba(60,190,190,.20),transparent 70%),radial-gradient(700px 400px at 12% -10%,rgba(90,130,255,.12),transparent 70%),linear-gradient(160deg,#0c2028 0%,#09151f 60%,#050b12 100%)",
+    "bgLight": "radial-gradient(1000px 600px at 50% 100%,rgba(90,210,200,.20),transparent 70%),radial-gradient(700px 400px at 12% -10%,rgba(120,165,255,.18),transparent 70%),linear-gradient(160deg,#f5fffd 0%,#f0f7ff 60%,#e8f2f7 100%)",
+    "glow": "119,216,232"
+  },
+  "runtime": {
+    "apiVersion": 1,
+    "source": "const JELLY=7, SPARK=46;\nfunction bellPath(c,o,rr){\n  c.beginPath();\n  c.arc(o.x,o.y,rr,3.1416,0);\n  c.quadraticCurveTo(o.x+rr*0.5,o.y+rr*0.55,o.x,o.y+rr*0.32);\n  c.quadraticCurveTo(o.x-rr*0.5,o.y+rr*0.55,o.x-rr,o.y);\n  c.closePath();\n}\nfunction rig(a,w,h){\n  const s=a.state;\n  if(s.j && s.j.length) return s;\n  s.j=[]; s.p=[]; s.w=w; s.h=h;\n  for(let i=0;i<JELLY;i++){\n    s.j.push({\n      x:w*(i+0.5)/JELLY,\n      y:h*(0.10+Math.random()*0.75),\n      r:Math.min(w,h)*(0.028+Math.random()*0.032),\n      ph:Math.random()*6.28,\n      sp:0.0006+Math.random()*0.00055,\n      ci:i%3, arm:5+(i%3)\n    });\n  }\n  for(let i=0;i<SPARK;i++) s.p.push({\n    x:Math.random()*w, y:Math.random()*h,\n    r:0.6+Math.random()*1.8,\n    sp:0.0003+Math.random()*0.0006\n  });\n  return s;\n}\nreturn {\n  init(a){},\n  resize(w,h,dpr,a){\n    const s=a.state;\n    if(!s.j || !s.j.length || !s.w || !s.h) return;\n    const sx=w/s.w, sy=h/s.h, sr=Math.min(w,h)/Math.min(s.w,s.h);\n    for(let i=0;i<s.j.length;i++){\n      const o=s.j[i]; o.x*=sx; o.y*=sy; o.r*=sr;\n    }\n    for(let i=0;i<s.p.length;i++){ s.p[i].x*=sx; s.p[i].y*=sy; }\n    s.w=w; s.h=h;\n  },\n  frame(f,a){\n    const w=f.w, h=f.h, s=rig(a,w,h), c=a.ctx, C=f.colors, NB=f.bands.length;\n    const fr=Math.min(3,f.dt/16.67), bass=f.bass, beat=f.beat;\n    const sens=f.params.sensitivity||0.8;\n    c.save();\n    for(let i=0;i<s.p.length;i++){\n      const p=s.p[i];\n      p.y-=p.sp*h*fr*(0.6+bass);\n      p.x+=Math.sin(f.time*0.7+p.y*0.01)*0.18*fr;\n      if(p.y<-4){ p.y=h+4; p.x=Math.random()*w; }\n      c.globalAlpha=0.14+bass*0.26;\n      c.fillStyle=C[i%3]||'#fff';\n      c.beginPath(); c.arc(p.x,p.y,p.r,0,6.2832); c.fill();\n    }\n    for(let i=0;i<s.j.length;i++){\n      const o=s.j[i], bi=Math.min(NB-1,((i/JELLY)*NB)|0);\n      const amp=Math.min(1,f.bands[bi]*sens*1.6);\n      o.y-=o.sp*h*fr*(0.35+bass*0.5);\n      if(o.y<-o.r*2.4){ o.y=h+o.r*2; o.x=w*(0.08+Math.random()*0.84); }\n      const swell=1+Math.sin(f.time*1.4+o.ph)*0.07+bass*0.22+amp*0.2+beat*0.12;\n      const rr=o.r*swell, col=C[o.ci]||'#fff';\n      c.globalAlpha=0.18+bass*0.12;\n      c.fillStyle=col;\n      c.beginPath(); c.arc(o.x,o.y,rr*1.5,0,6.2832); c.fill();\n      c.globalAlpha=0.5+amp*0.3;\n      c.strokeStyle=col; c.lineWidth=Math.max(0.8,rr*0.06);\n      for(let k=0;k<o.arm;k++){\n        const t=(k-(o.arm-1)/2)/o.arm, bx=o.x+t*rr*1.5;\n        const sway=Math.sin(f.time*1.9+o.ph+k*0.7)*rr*(0.3+amp*0.5);\n        c.beginPath();\n        c.moveTo(bx,o.y+rr*0.15);\n        c.quadraticCurveTo(bx+sway*0.7,o.y+rr*1.2,bx+sway,o.y+rr*(2.1+amp*1.1));\n        c.stroke();\n      }\n      const gr=c.createLinearGradient(o.x,o.y-rr,o.x,o.y+rr*0.7);\n      gr.addColorStop(0,col);\n      gr.addColorStop(1,'rgba(255,255,255,0.02)');\n      c.globalAlpha=0.55+amp*0.22+beat*0.1;\n      c.fillStyle=gr;\n      bellPath(c,o,rr); c.fill();\n      c.globalAlpha=0.46; c.strokeStyle=col; c.lineWidth=1.2;\n      bellPath(c,o,rr*0.96); c.stroke();\n    }\n    c.globalAlpha=1;\n    c.restore();\n  },\n  dispose(){}\n};"
+  }
+}

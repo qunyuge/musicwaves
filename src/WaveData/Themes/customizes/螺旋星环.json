@@ -1,0 +1,179 @@
+{
+  "format": "musicwave-theme-plugin",
+  "version": 1,
+  "tone": "dark",
+  "id": "spiral-galaxy",
+  "name": "螺旋星环",
+  "description": "三条旋臂构成的星系粒子盘，粒子沿轨道旋转并按频谱半径脉动，中心带柔和星核辉光。",
+  "aiPrompt": "你是 MusicWaves 主题插件生成器。请严格参照本 JSON 生成一个全新的单文件插件：保留 format/version/aiPrompt/aiGuide 结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。params/settings 只能声明现有 9 个主题参数：effect/layout/theme/style/fall/sensitivity/contrast/bars/flowSpeed；禁止 perf/fps/delay/beatBoost 等系统参数。style 只允许 bgDark/bgLight/glow，glow 必须是 r,g,b。可选顶层字段 tone 只能是 light 或 dark，用于指定主题自带明暗；不能写进 settings（settings 只收 9 个主题参数）。配色 settings.theme / params.theme.default 可取 neon/mint/peach/lemon/sky/lavender/matcha/flow(流光变换：按时间闭环渐变)/rhythm(节奏变换：根据节奏即时切换配色，不用 flowSpeed)/custom(自定义配色)。最终只输出合法 JSON，不要 Markdown 代码块、不要解释文字。",
+  "aiGuide": {
+    "contract": {
+      "format": "musicwave-theme-plugin",
+      "version": 1,
+      "runtimeApiVersion": 1,
+      "maxSourceChars": 20000,
+      "file": "单个 .mwtheme 文件；整份文件可直接发给 AI 作为范例",
+      "tone": "可选顶层字段：'light' | 'dark'。应用主题时自动切换明暗；URL ?tone= 与用户手动切换优先"
+    },
+    "useThisFile": [
+      "本文件由主题「螺旋星环」导出，runtime.source 是可直接参考的完整绘制实现。",
+      "把本文件连同新效果需求一起发给 AI，要求保持字段结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。",
+      "需要本机权威参数范围时在页面控制台调用 window.__wavePluginSchema()；它只返回 9 个主题参数，不含系统参数。",
+      "AI 输出后可用「主题管理 → 导入主题」导入；导入时编译 runtime.source，失败会被拒绝。",
+      "tone 写在顶层（不在 settings 里）：light 让主题默认浅色，dark 默认深色；省略则沿用当前明暗。"
+    ],
+    "io": {
+      "init": "init(ctx) 可选；ctx = api 浅拷贝 + w/h/dpr/tone/colors/params，用于初始化 a.state。",
+      "frame": "frame(f, api) 必需；f = { bands, bass, beat, dt, time, w, h, tone, colors, params, beatHit }；bands 已是归一化到 0~1 的频谱。",
+      "resize": "resize(w, h, dpr, api) 可选；宿主窗口尺寸变化时调用。",
+      "dispose": "dispose() 可选；卸载插件时清理。"
+    },
+    "allowedParams": [
+      "effect",
+      "layout",
+      "theme",
+      "style",
+      "fall",
+      "sensitivity",
+      "contrast",
+      "bars",
+      "flowSpeed"
+    ],
+    "forbiddenParams": [
+      "perf",
+      "fps",
+      "delay",
+      "beatBoost"
+    ],
+    "styleTokens": {
+      "bgDark": "深色模式背景，受控 CSS 值，禁止 < > ; { } / url() / javascript:",
+      "bgLight": "浅色模式背景，同样受控；浅色下要保证绘制色可见。",
+      "glow": "三个 0~255 的整数，逗号分隔，例如 90,120,255"
+    },
+    "runtimeRules": [
+      "runtime.source 是字符串，内容形如 return { init(a){...}, frame(f,a){...}, resize(w,h,dpr,a){...}, dispose(){} };",
+      "只能用 a.ctx 画 Canvas 2D；a.state 是插件私有状态；a.params 是当前主题参数值。",
+      "不要操作 DOM、不要读写 localStorage、不要 fetch/WebSocket、不要 setTimeout/requestAnimationFrame。",
+      "单帧尽量控制在 40ms 内；连续 3 帧超时会被宿主自动卸载。"
+    ],
+    "outputChecklist": [
+      "JSON 可被 JSON.parse 解析，字段名严格按本文件。",
+      "format=musicwave-theme-plugin、version=1、runtime.apiVersion=1。",
+      "id 只含字母数字、- 或 _；name 和 description 简明。",
+      "params/settings 只含 9 个主题参数中的键，可缺省但不能越界。",
+      "style.glow 是 r,g,b；bgDark/bgLight 不含危险字符。",
+      "runtime.source 含 frame()，且不含任何禁用全局名。",
+      "tone 若出现只能是 light/dark 且必须放在顶层；不能塞进 settings。",
+      "settings.theme / params.theme.default 必须是 window.__wavePluginSchema().theme.values 之一（含 flow / rhythm）。"
+    ],
+    "paletteValues": [
+      "neon 霓虹 / mint 薄荷 / peach 蜜桃 / lemon 柠檬 / sky 天空 / lavender 薰衣草 / matcha 抹茶：7 套静态固定色",
+      "flow 流光变换：按时间在这 7 套之间闭环渐变，flowSpeed 控制速度",
+      "rhythm 节奏变换：根据节奏即时切换配色，无过渡、无声静止；不使用 flowSpeed",
+      "custom 自定义配色：读 palette.c0/c1/c2/glow 四个颜色"
+    ]
+  },
+  "params": {
+    "effect": {
+      "type": "enum",
+      "label": "效果",
+      "default": "wave"
+    },
+    "layout": {
+      "type": "enum",
+      "label": "分布",
+      "default": "bell"
+    },
+    "theme": {
+      "type": "enum",
+      "label": "配色",
+      "default": "flow",
+      "values": [
+        "neon",
+        "mint",
+        "peach",
+        "lemon",
+        "sky",
+        "lavender",
+        "matcha",
+        "flow",
+        "rhythm",
+        "custom"
+      ]
+    },
+    "style": {
+      "type": "number",
+      "label": "律动",
+      "min": 0,
+      "max": 70,
+      "step": 1,
+      "default": "20"
+    },
+    "fall": {
+      "type": "number",
+      "label": "回落",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": "10"
+    },
+    "sensitivity": {
+      "type": "number",
+      "label": "灵敏度",
+      "min": 0.5,
+      "max": 2.5,
+      "step": 0.1,
+      "default": "1.0"
+    },
+    "contrast": {
+      "type": "number",
+      "label": "对比度",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": "60"
+    },
+    "bars": {
+      "type": "number",
+      "label": "柱数",
+      "min": 16,
+      "max": 128,
+      "step": 4,
+      "default": "100"
+    },
+    "flowSpeed": {
+      "type": "number",
+      "label": "流光速度",
+      "min": 5,
+      "max": 100,
+      "step": 1,
+      "default": "40"
+    }
+  },
+  "settings": {
+    "effect": "wave",
+    "layout": "bell",
+    "theme": "flow",
+    "style": "20",
+    "fall": "10",
+    "sensitivity": "1.0",
+    "contrast": "60",
+    "bars": "100",
+    "flowSpeed": "40"
+  },
+  "palette": {
+    "c0": "#a78bfa",
+    "c1": "#38bdf8",
+    "c2": "#f0abfc",
+    "glow": "#8c82ff"
+  },
+  "style": {
+    "bgDark": "radial-gradient(1200px 600px at 50% 50%,rgba(120,90,255,.20),transparent 70%),radial-gradient(700px 420px at 15% 0%,rgba(80,200,255,.10),transparent 70%),linear-gradient(160deg,#0e0a24 0%,#0a0718 60%,#05030e 100%)",
+    "bgLight": "radial-gradient(1200px 600px at 50% 50%,rgba(160,140,255,.20),transparent 70%),radial-gradient(700px 420px at 15% 0%,rgba(130,215,255,.22),transparent 70%),linear-gradient(160deg,#faf8ff 0%,#f2f0ff 60%,#e9ecff 100%)",
+    "glow": "140,130,255"
+  },
+  "runtime": {
+    "apiVersion": 1,
+    "source": "let cache={};\nfunction core(a,f,cx,cy,r){\n  const key=f.w+'x'+f.h+'|'+f.colors.join(',');\n  if(cache.key===key)return cache.g;\n  const C=f.colors;\n  const g=a.ctx.createRadialGradient(cx,cy,0,cx,cy,r);\n  g.addColorStop(0,C[0]);g.addColorStop(0.4,C[2]||C[0]);g.addColorStop(1,'transparent');\n  cache={key:key,g:g};\n  return g;\n}\nreturn {\n  init(a){\n    const s=a.state;s.p=[];\n    for(let i=0;i<260;i++){\n      const t=i/260;\n      s.p.push({\n        r:0.06+Math.pow(t,0.72)*0.9,\n        ang:(i%3)*2.0944+t*11.5,\n        sz:0.9+((i*37)%13)/13*1.8,\n        ci:i%3,\n        ph:(i*0.61)%6.283\n      });\n    }\n    s.rot=0;\n  },\n  resize(w,h,dpr,a){ cache.key=''; },\n  frame(f,a){\n    const c=a.ctx,s=a.state,w=f.w,h=f.h,NB=f.bands.length,C=f.colors;\n    const fs=(f.params.flowSpeed||40)/40,sens=f.params.sensitivity||0.8;\n    s.rot+=(0.00030+f.bass*0.0011)*f.dt*fs;\n    const cx=w*0.5,cy=h*0.52,R=Math.min(w,h)*0.46;\n    const kick=1+f.beat*0.16;\n    c.globalAlpha=0.42;\n    c.fillStyle=core(a,f,cx,cy,R*0.5);\n    c.beginPath();c.arc(cx,cy,R*0.5,0,6.2832);c.fill();\n    const P=s.p,n=P.length;\n    for(let i=0;i<n;i++){\n      const p=P[i];\n      let bi=(p.r*NB)|0;\n      if(bi<0)bi=0;\n      if(bi>=NB)bi=NB-1;\n      const amp=Math.min(1,f.bands[bi]*sens*1.8*kick);\n      const rr=p.r*R*(0.84+amp*0.5);\n      const ang=p.ang+s.rot*(2.0-p.r*1.2);\n      const x=cx+Math.cos(ang)*rr,y=cy+Math.sin(ang)*rr*0.74;\n      const tw=0.55+0.45*Math.sin(f.time*2.4+p.ph);\n      const al=Math.min(1,0.10+amp*0.85*tw);\n      const sz=p.sz;\n      c.globalAlpha=al*0.40;\n      c.fillStyle=C[p.ci];\n      c.fillRect(x-sz,y-sz,sz*2.4,sz*2.4);\n      c.globalAlpha=al;\n      c.fillRect(x-sz*0.5,y-sz*0.5,sz*1.1,sz*1.1);\n    }\n    c.globalAlpha=1;\n  },\n  dispose(){}\n};"
+  }
+}

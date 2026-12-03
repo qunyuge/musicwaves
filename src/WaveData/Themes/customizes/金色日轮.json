@@ -1,0 +1,180 @@
+{
+  "format": "musicwave-theme-plugin",
+  "version": 1,
+  "tone": "dark",
+  "id": "golden-sunburst-copy",
+  "name": "金色日轮",
+  "description": "复古神秘学风格的金色日轮，深邃星空背景。外圈是呈放射状跳动的金色音频柱，内圈是如心电图般锐利起伏的闭环波形。中心镂空，悬浮在微光与星尘之中。",
+  "settings": {
+    "layout": "bell",
+    "theme": "custom",
+    "style": "30",
+    "fall": "50",
+    "sensitivity": "0.6",
+    "contrast": "100",
+    "bars": "128",
+    "flowSpeed": "35",
+    "effect": "wave"
+  },
+  "palette": {
+    "c0": "#f5d67b",
+    "c1": "#c99a35",
+    "c2": "#ffffff",
+    "glow": "#7f82ff"
+  },
+  "style": {
+    "bgDark": "radial-gradient(circle at 50% 50%, rgba(245,214,123,0.06) 0%, transparent 45%), radial-gradient(circle at 50% 50%, #1a1710 0%, #0a0906 100%)",
+    "bgLight": "radial-gradient(circle at 50% 50%, rgba(255,255,255,1) 0%, #f0e6d2 100%)",
+    "glow": "245,214,123"
+  },
+  "runtime": {
+    "apiVersion": 1,
+    "source": "return {\n  init(a) {\n    a.state.bars = null;\n    a.state.stars = null;\n    a.state.rot = 0;\n  },\n  resize(w, h, dpr, a) {\n    a.state.bars = null;\n    // 初始化背景星空（数量大幅增加）\n    a.state.stars = [];\n    const count = Math.floor(w * h * 0.0008);\n    for(let i=0; i<count; i++){\n      a.state.stars.push({\n        x: Math.random() * w,\n        y: Math.random() * h,\n        r: Math.random() * 1.1 + 0.2,\n        a: Math.random() * 0.8 + 0.2,\n        spd: Math.random() * 0.03 + 0.01,\n        ph: Math.random() * 6.28\n      });\n    }\n  },\n  frame(f, a) {\n    const c = a.ctx, s = a.state, w = f.w, h = f.h;\n    const cx = w * 0.5, cy = h * 0.5;\n    // 整体半径缩小（0.36 -> 0.27）\n    const baseR = Math.min(w, h) * 0.27;\n    const t = f.time;\n    const P = f.params;\n    const C = f.colors;\n    const sens = P.sensitivity || 1.0;\n    const n = Math.max(32, Math.min(200, Math.round((P.bars || 100) * 1.0)));\n\n    if (!s.bars || s.bars.length !== n) {\n      s.bars = new Float32Array(n);\n    }\n\n    // 基础旋转速度\n    s.rot += 0.0005 * (f.dt/16.67) * ((P.flowSpeed||40)/40);\n\n    // 1. 绘制星空背景\n    if (s.stars) {\n      c.save();\n      for (let i = 0; i < s.stars.length; i++) {\n        const st = s.stars[i];\n        const twinkle = 0.5 + 0.5 * Math.sin(t * st.spd + st.ph);\n        c.fillStyle = 'rgba(255, 235, 190, ' + (st.a * twinkle) + ')';\n        c.beginPath();\n        c.arc(st.x, st.y, st.r, 0, 6.2832);\n        c.fill();\n      }\n      c.restore();\n    }\n\n    // 2. 中心微光晕\n    c.save();\n    const centerGlow = c.createRadialGradient(cx, cy, 0, cx, cy, baseR * 0.6);\n    centerGlow.addColorStop(0, 'rgba(245, 214, 123, 0.08)');\n    centerGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');\n    c.fillStyle = centerGlow;\n    c.beginPath(); c.arc(cx, cy, baseR * 0.6, 0, 6.2832); c.fill();\n    c.restore();\n\n    // 音频数据平滑\n    const NB = f.bands.length;\n    for (let i = 0; i < n; i++) {\n      const bi = Math.floor(i / n * (NB - 1));\n      const val = Math.min(1, (f.bands[bi] || 0) * sens * 1.5);\n      s.bars[i] += (val - s.bars[i]) * Math.min(1, 0.25 * (f.dt/16.67));\n    }\n\n    // 3. 外环：放射状金色柱状频谱\n    c.save();\n    c.lineCap = 'round';\n    const outerRot = s.rot * 0.5;\n    const stepAng = 6.2832 / n;\n    const innerR = baseR * 0.82;\n    \n    for (let i = 0; i < n; i++) {\n      const ang = i * stepAng + outerRot;\n      const e = s.bars[i];\n      const len = baseR * 0.08 + e * baseR * 0.65;\n      const r1 = innerR + len;\n      \n      // 间隔交替颜色，增强复古感\n      c.strokeStyle = (i % 2 === 0) ? C[0] : C[1];\n      c.globalAlpha = 0.3 + e * 0.7;\n      c.lineWidth = Math.max(1.5, (6.2832 * innerR / n) * 0.4);\n      \n      c.beginPath();\n      c.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);\n      c.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);\n      c.stroke();\n    }\n    c.restore();\n\n    // 4. 外环的内边缘细线\n    c.save();\n    c.strokeStyle = C[1];\n    c.globalAlpha = 0.5;\n    c.lineWidth = 1;\n    c.beginPath();\n    c.arc(cx, cy, innerR, 0, 6.2832);\n    c.stroke();\n    c.restore();\n\n    // 5. 内环：心电图般的闭环波形\n    c.save();\n    c.strokeStyle = C[2] || '#ffffff';\n    c.lineWidth = Math.max(1.2, baseR * 0.01);\n    c.lineJoin = 'miter';\n    c.miterLimit = 2;\n    c.globalAlpha = 0.9;\n    \n    const waveRot = -s.rot * 2.5;\n    const waveR = baseR * 0.64;\n    const wavePts = Math.max(72, n * 1.5);\n    const wStep = 6.2832 / wavePts;\n\n    c.beginPath();\n    for (let i = 0; i <= wavePts; i++) {\n      const idx = i % wavePts;\n      const ang = idx * wStep + waveRot;\n      \n      const bandIdx = Math.floor(idx / wavePts * n);\n      const e = s.bars[bandIdx] || 0;\n      \n      // 创造锯齿状的起伏感\n      const noise = Math.sin(idx * 5) * 0.5 + Math.sin(idx * 11 + t * 10) * 0.3;\n      const r = waveR + (e * baseR * 0.22) + (e * noise * baseR * 0.1);\n      \n      const x = cx + Math.cos(ang) * r;\n      const y = cy + Math.sin(ang) * r;\n      if (i === 0) c.moveTo(x, y);\n      else c.lineTo(x, y);\n    }\n    c.closePath();\n    c.stroke();\n    c.restore();\n\n    // 6. 最内圈的约束线\n    c.save();\n    c.strokeStyle = C[1];\n    c.globalAlpha = 0.35;\n    c.lineWidth = 1.2;\n    c.beginPath();\n    c.arc(cx, cy, baseR * 0.46, 0, 6.2832);\n    c.stroke();\n    c.restore();\n\n    // 7. 悬停的微小光尘\n    c.save();\n    for (let k = 0; k < 6; k++) {\n      const pa = s.rot * 1.5 + k * 1.047;\n      const pr = baseR * (0.2 + 0.1 * Math.sin(t * 1.2 + k));\n      c.fillStyle = C[0];\n      c.globalAlpha = 0.2 + 0.3 * Math.abs(Math.sin(t * 0.8 + k));\n      c.beginPath();\n      c.arc(cx + Math.cos(pa) * pr, cy + Math.sin(pa) * pr, 1.2, 0, 6.2832);\n      c.fill();\n    }\n    c.restore();\n  },\n  dispose() {}\n};"
+  },
+  "exportedAt": "2026-12-02T02:45:29.732Z",
+  "params": {
+    "effect": {
+      "type": "enum",
+      "label": "效果",
+      "default": "wave"
+    },
+    "layout": {
+      "type": "enum",
+      "label": "分布",
+      "default": "bell"
+    },
+    "theme": {
+      "type": "enum",
+      "label": "配色",
+      "default": "custom",
+      "values": [
+        "neon",
+        "mint",
+        "peach",
+        "lemon",
+        "sky",
+        "lavender",
+        "matcha",
+        "flow",
+        "rhythm",
+        "custom"
+      ]
+    },
+    "style": {
+      "type": "number",
+      "label": "律动",
+      "default": "24",
+      "min": 0,
+      "max": 70,
+      "step": 1
+    },
+    "fall": {
+      "type": "number",
+      "label": "回落",
+      "default": "45",
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    "sensitivity": {
+      "type": "number",
+      "label": "灵敏度",
+      "default": "1.1",
+      "min": 0.5,
+      "max": 2.5,
+      "step": 0.1
+    },
+    "contrast": {
+      "type": "number",
+      "label": "对比度",
+      "default": "85",
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    "bars": {
+      "type": "number",
+      "label": "柱数",
+      "default": "120",
+      "min": 16,
+      "max": 200,
+      "step": 4
+    },
+    "flowSpeed": {
+      "type": "number",
+      "label": "流光速度",
+      "default": "35",
+      "min": 5,
+      "max": 100,
+      "step": 1
+    }
+  },
+  "aiPrompt": "你是 MusicWaves 主题插件生成器。请严格参照本 JSON 生成一个全新的单文件插件：保留 format/version/aiPrompt/aiGuide 结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。params/settings 只能声明现有 9 个主题参数：effect/layout/theme/style/fall/sensitivity/contrast/bars/flowSpeed；禁止 perf/fps/delay/beatBoost 等系统参数。style 只允许 bgDark/bgLight/glow，glow 必须是 r,g,b。可选顶层字段 tone 只能是 light 或 dark，用于指定主题自带明暗；不能写进 settings（settings 只收 9 个主题参数）。配色 settings.theme / params.theme.default 可取 neon/mint/peach/lemon/sky/lavender/matcha/flow(流光变换：按时间闭环渐变)/rhythm(节奏变换：根据节奏即时切换配色，不用 flowSpeed)/custom(自定义配色)。最终只输出合法 JSON，不要 Markdown 代码块、不要解释文字。",
+  "aiGuide": {
+    "contract": {
+      "format": "musicwave-theme-plugin",
+      "version": 1,
+      "runtimeApiVersion": 1,
+      "maxSourceChars": 20000,
+      "file": "单个 .mwtheme 文件；整份文件可直接发给 AI 作为范例",
+      "tone": "可选顶层字段：'light' | 'dark'。应用主题时自动切换明暗；URL ?tone= 与用户手动切换优先"
+    },
+    "useThisFile": [
+      "本文件由主题「金色日轮」导出，runtime.source 是可直接参考的完整绘制实现。",
+      "把本文件连同新效果需求一起发给 AI，要求保持字段结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。",
+      "需要本机权威参数范围时在页面控制台调用 window.__wavePluginSchema()；它只返回 9 个主题参数，不含系统参数。",
+      "AI 输出后可用「主题管理 → 导入主题」导入；导入时编译 runtime.source，失败会被拒绝。",
+      "tone 写在顶层（不在 settings 里）：light 让主题默认浅色，dark 默认深色；省略则沿用当前明暗。"
+    ],
+    "io": {
+      "init": "init(ctx) 可选；ctx = api 浅拷贝 + w/h/dpr/tone/colors/params，用于初始化 a.state。",
+      "frame": "frame(f, api) 必需；f = { bands, bass, beat, dt, time, w, h, tone, colors, params, beatHit }；bands 已是归一化到 0~1 的频谱。",
+      "resize": "resize(w, h, dpr, api) 可选；宿主窗口尺寸变化时调用。",
+      "dispose": "dispose() 可选；卸载插件时清理。"
+    },
+    "allowedParams": [
+      "effect",
+      "layout",
+      "theme",
+      "style",
+      "fall",
+      "sensitivity",
+      "contrast",
+      "bars",
+      "flowSpeed"
+    ],
+    "forbiddenParams": [
+      "perf",
+      "fps",
+      "delay",
+      "beatBoost"
+    ],
+    "styleTokens": {
+      "bgDark": "深色模式背景，受控 CSS 值，禁止 < > ; { } / url() / javascript:",
+      "bgLight": "浅色模式背景，同样受控；浅色下要保证绘制色可见。",
+      "glow": "三个 0~255 的整数，逗号分隔，例如 90,120,255"
+    },
+    "runtimeRules": [
+      "runtime.source 是字符串，内容形如 return { init(a){...}, frame(f,a){...}, resize(w,h,dpr,a){...}, dispose(){} };",
+      "只能用 a.ctx 画 Canvas 2D；a.state 是插件私有状态；a.params 是当前主题参数值。",
+      "不要操作 DOM、不要读写 localStorage、不要 fetch/WebSocket、不要 setTimeout/requestAnimationFrame。",
+      "单帧尽量控制在 40ms 内；连续 3 帧超时会被宿主自动卸载。"
+    ],
+    "outputChecklist": [
+      "JSON 可被 JSON.parse 解析，字段名严格按本文件。",
+      "format=musicwave-theme-plugin、version=1、runtime.apiVersion=1。",
+      "id 只含字母数字、- 或 _；name 和 description 简明。",
+      "params/settings 只含 9 个主题参数中的键，可缺省但不能越界。",
+      "style.glow 是 r,g,b；bgDark/bgLight 不含危险字符。",
+      "runtime.source 含 frame()，且不含任何禁用全局名。",
+      "tone 若出现只能是 light/dark 且必须放在顶层；不能塞进 settings。",
+      "settings.theme / params.theme.default 必须是 window.__wavePluginSchema().theme.values 之一（含 flow / rhythm）。"
+    ],
+    "paletteValues": [
+      "neon 霓虹 / mint 薄荷 / peach 蜜桃 / lemon 柠檬 / sky 天空 / lavender 薰衣草 / matcha 抹茶：7 套静态固定色",
+      "flow 流光变换：按时间在这 7 套之间闭环渐变，flowSpeed 控制速度",
+      "rhythm 节奏变换：根据节奏即时切换配色，无过渡、无声静止；不使用 flowSpeed",
+      "custom 自定义配色：读 palette.c0/c1/c2/glow 四个颜色"
+    ]
+  }
+}

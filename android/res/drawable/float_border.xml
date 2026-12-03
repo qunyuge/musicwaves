@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <!-- 调整态：整体轻微半透明，去掉原来的蓝色描边，改用中性淡白细边 -->
+    <solid android:color="#1A000000" />
+    <stroke
+        android:width="1dp"
+        android:color="#3FFFFFFF" />
+    <corners android:radius="8dp" />
+</shape>

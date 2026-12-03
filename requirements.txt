@@ -1,0 +1,7 @@
+numpy>=2.0
+websockets>=12.0
+pyaudiowpatch>=0.2.12
+# 判断默认输出是不是蓝牙（网页端据此把时移延迟默认补到 200ms）；缺失时按非蓝牙处理
+pycaw>=20240210
+# 系统媒体控制（上一首/播放暂停/下一首，并读取当前曲目）；缺失时自动退回发送媒体键
+winrt-Windows.Media.Control

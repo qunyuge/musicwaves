@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>音频可视化</title>
+<script>
+  (function(){
+    if (/[?&]widget=1/.test(location.search)) document.documentElement.classList.add('widget-mode');
+    function sync(){
+      var portrait = window.innerHeight > window.innerWidth;
+      var dpr = window.devicePixelRatio || 1;
+      var sw = (screen.width || window.innerWidth) * dpr;
+      var sh = (screen.height || window.innerHeight) * dpr;
+      var long = Math.max(sw, sh), short = Math.min(sw, sh);
+      var wide = !portrait && long >= 1920 && short >= 1080;
+      document.documentElement.classList.toggle('ctl-2col', wide);
+    }
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', function(){ setTimeout(sync, 150); });
+  })();
+</script>
+<link rel="stylesheet" href="index.css" />
+</head>
+<body>
+<audio id="audio" preload="metadata" style="display:none"></audio>
+<input type="file" id="fileInput" multiple hidden />
+<input type="file" id="profileFile" accept=".json,.mwtheme,application/json" hidden />
+<section class="stage" id="stage">
+  <canvas id="viz"></canvas>
+  <div class="glow" id="glow"></div>
+  <div class="round-tools">
+    <button class="reveal-btn" id="revealBtn" type="button" title="展开控制" aria-label="展开控制" aria-expanded="false">
+      <svg class="ico-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6M6 4l6 6 6-6"/></svg>
+      <svg class="ico-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6M6 20l6-6 6 6"/></svg>
+    </button>
+    <button class="round-btn" id="fullscreen" type="button" title="全屏" aria-label="全屏">
+      <svg class="ico-fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
+      <svg class="ico-fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3"/></svg>
+    </button>
+    <button class="round-btn" id="helpBtn" type="button" title="使用手册" aria-label="使用手册">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.2 2.3c-.9.6-1.6 1.1-1.6 2.2"/><path d="M12 17h.01"/></svg>
+    </button>
+  </div>
+  <button class="theme-nav prev" id="themePrev" type="button" title="上一个主题" aria-label="上一个主题">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <button class="theme-nav next" id="themeNext" type="button" title="下一个主题" aria-label="下一个主题">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  <div class="empty" id="empty">
+    <div>
+      <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+      <h2 id="emptyTitle">正在连接系统音频…</h2>
+      <p id="emptySub">若未显示画面，请先运行服务端</p>
+    </div>
+  </div>
+  <div class="status-hint" id="statusHint" aria-live="polite"></div>
+  <div class="stage-top" id="stageTop">
+    <div class="top-left">
+      <label class="glass value-only" id="modeRow"><select id="mode">
+        <option value="local">默认模式</option>
+        <option value="server">服务模式</option>
+        <option value="receiver">接收模式</option>
+        <option value="off">已关闭</option>
+      </select></label>
+    </div>
+    <div class="stage-tools">
+      <label class="glass vis-ctl value-only" id="themeRow"><select id="themePreset">
+        <option value="custom">自定义</option>
+      </select></label>
+      <!-- 主题参数 -->
+      <label class="glass vis-ctl" data-param="layout">分布 <select id="layout">
+        <option value="linear">线性</option>
+        <option value="mirror">镜像</option>
+        <option value="bell" selected>加权</option>
+        <option value="both">镜像+加权</option>
+      </select></label>
+      <label class="glass vis-ctl" data-param="theme">配色 <select id="theme">
+        <option value="neon">霓虹</option>
+        <option value="mint">薄荷</option>
+        <option value="peach">蜜桃</option>
+        <option value="lemon">柠檬</option>
+        <option value="sky">天空</option>
+        <option value="lavender">薰衣草</option>
+        <option value="matcha">抹茶</option>
+        <option value="flow" selected>流光变换</option>
+        <option value="rhythm">节奏变换</option>
+        <option value="custom">自定义配色</option>
+      </select></label>
+      <label class="glass vis-ctl" data-param="theme" id="rhythmModeRow" hidden>换色时点 <select id="rhythmMode">
+        <option value="kick">底鼓</option>
+        <option value="snare">军鼓</option>
+        <option value="kick_snare" selected>底鼓+军鼓</option>
+        <option value="fusion">融合</option>
+      </select></label>
+      <div class="glass vis-ctl" data-param="theme" id="flowSpeedRow" title="往左调节变换慢，往右调节变换快" hidden>换色速度 <input type="range" id="flowSpeed" min="5" max="100" step="1" value="40" title="往左调节变换慢，往右调节变换快" /><span id="flowSpeedValue">40</span></div>
+      <div class="glass vis-ctl palette-row" data-param="theme" id="paletteRow" title="自定义配色：主色 1 / 主色 2 / 主色 3 / 光晕" hidden>配色
+        <input type="color" id="pal0" value="#ff5ac8" title="主色 1" />
+        <input type="color" id="pal1" value="#8b6bff" title="主色 2" />
+        <input type="color" id="pal2" value="#25d7f5" title="主色 3" />
+        <input type="color" id="palGlow" value="#7f82ff" title="光晕" />
+      </div>
+      <label class="glass vis-ctl" data-param="style">律动 <input type="range" id="style" min="0" max="70" step="1" value="10" /><span id="styleValue">10</span></label>
+      <label class="glass vis-ctl" data-param="fall" title="衰落速度">回落 <input type="range" id="fall" min="0" max="100" step="5" value="10" /><span id="fallValue">847ms</span></label>
+      <label class="glass vis-ctl" data-param="sensitivity">灵敏度 <input type="range" id="sensitivity" min="0.5" max="2.5" step="0.1" value="0.8" /><span id="sensitivityValue">0.8</span></label>
+      <label class="glass vis-ctl" data-param="contrast" title="高低差距">对比度 <input type="range" id="contrast" min="0" max="100" step="5" value="65" /><span id="contrastValue">65</span></label>
+      <label class="glass vis-ctl" data-param="bars">柱数 <input type="range" id="bars" min="16" max="128" step="4" value="100" /><span id="barValue">100</span></label>
+      <!-- 系统参数 -->
+      <!-- 安卓端 start -->
+      <label class="glass" id="floatRow" data-param="float" hidden>悬浮窗 <select id="floatSelect">
+        <option value="off">关闭</option>
+        <option value="global">开启</option>
+        <option value="apps">指定</option>
+      </select></label>
+      <label class="glass" id="sourceRow" data-param="source" title="采集来源：系统音频或麦克风（仅安卓）" hidden>采集源 <select id="sourceSelect">
+        <option value="system">系统音频</option>
+        <option value="mic">麦克风</option>
+      </select></label>
+      <!-- 安卓端 end -->
+      <label class="glass vis-ctl" data-param="perf" title="限制推送帧率与画布内部像素。极致=不限速，性能=90fps，流畅=45fps">性能挡 <select id="perf">
+        <option value="ultra">极致</option>
+        <option value="balanced">性能</option>
+        <option value="smooth">流畅</option>
+      </select></label>
+      <label class="glass" id="toneRow" data-param="tone" hidden title="浅色 / 深色">系统色 <input type="checkbox" id="toneSwitch" class="switch" aria-label="深浅色" /></label>
+      <!-- 电脑端 start -->
+      <label class="glass" id="topmostRow" data-param="topmost" hidden>画面置顶 <input type="checkbox" id="topmostSwitch" class="switch" checked aria-label="窗口置顶" /></label>
+      <!-- 电脑端 end -->
+      <label class="glass" id="glassRow" data-param="glass" hidden>面板透明 <input type="range" id="glassRange" min="0" max="100" step="1" value="50" /><span id="glassValue">50%</span></label>
+      <label class="glass vis-ctl" data-param="fps">画面帧率 <input type="range" id="fps" min="30" max="165" step="15" value="165" /><span id="fpsValue">165</span></label>
+      <label class="glass vis-ctl" data-param="delay" title="延迟显示效果以匹配蓝牙音频播放场合">画面延迟 <input type="range" id="delay" min="0" max="600" step="5" value="0" /><span id="delayValue">0</span></label>  
+      <!-- 鼓点强化不再显示 -->
+      <label class="glass vis-ctl" data-param="beatBoost" id="beatBoostRow" title="检测到鼓点时额外放大" hidden>鼓点强化 <input type="range" id="beatBoost" min="0" max="100" step="5" value="100" /><span id="beatValue">100</span></label>
+      <div class="btn-row">
+        <button class="icon-btn vis-ctl text-btn" id="moreBtn" aria-label="主题参数">主题参数</button>
+        <button class="icon-btn vis-ctl text-btn" id="sysBtn" aria-label="系统参数">系统参数</button>
+      </div>
+      <div class="sysbar" id="sysbar">
+        <div class="sb-info">
+          <span class="sb-eq" id="sbEq"><i></i><i></i><i></i><i></i></span>
+          <span class="sb-name" id="sbName">系统媒体</span>
+        </div>
+        <div class="sb-ctrl">
+          <button id="sysPrev" title="上一首">⏮</button>
+          <button id="sysPlay" class="sb-play" title="播放 / 暂停">▶</button>
+          <button id="sysNext" title="下一首">⏭</button>
+        </div>
+      </div>
+      <!-- 安卓端 -->
+      <div class="glass vis-ctl" id="micBar" title="麦克风输入监测（仅安卓）" hidden>
+        <div class="mb-top">
+          <div class="mb-cover">
+            <span class="mb-ph">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>
+              </svg>
+            </span>
+          </div>
+          <div class="mb-info">
+            <div class="mb-title-row"><span class="mb-title" id="micTitle">麦克风输入</span></div>
+            <span class="mb-sub" id="micSub">正在采集环境声音</span>
+          </div>
+        </div>
+        <div class="mic-meter"><i id="micLevel"></i></div>
+      </div>
+
+      <!-- 安卓端 -->
+      <div class="glass vis-ctl" id="mediaBar"  hidden>
+        <div class="mb-top">
+          <div class="mb-cover" id="mbCover">
+            <img id="mbCoverImg" alt="" hidden />
+            <span class="mb-ph" id="mbCoverPh" title="封面">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>
+              </svg>
+            </span>
+          </div>
+          <div class="mb-info">
+            <div class="mb-title-row">
+              <span class="mb-title" id="mbTitle">读取媒体信息</span>
+            </div>
+            <span class="mb-sub" id="mbSub">开启通知访问后可显示曲目并控制播放</span>
+          </div>
+        </div>
+        <div class="mb-actions">
+          <button class="mb-enable" id="mbEnable" type="button">开启媒体读取</button>
+          <div class="mb-ctrl" id="mbCtrl" hidden>
+            <button id="mbPrev" type="button" title="上一首" aria-label="上一首">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM20 5v14L9 12z"/></svg>
+            </button>
+            <button id="mbPlay" class="mb-play" type="button" title="播放 / 暂停" aria-label="播放或暂停">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L20 12z"/></svg>
+            </button>
+            <button id="mbNext" type="button" title="下一首" aria-label="下一首">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM4 5v14l11-7z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="view-hud" id="viewHud" aria-hidden="true">
+    <button class="vh-reset" id="viewReset" type="button" title="恢复原点位置" aria-label="恢复原点位置"> 复 位 </button>
+  </div>
+
+  <!-- 服务模式 -->
+  <div class="panel" id="serverPanel">
+    <h3>服务已开启</h3>
+    <p class="tip">本机正在采集系统音频并对外提供数据，其他设备可用下面的地址接入</p>
+    <div class="addr-row"><span class="k">页面地址</span><span class="v" id="spPage">—</span><button data-copy="spPage">复制</button></div>
+    <div class="addr-row"><span class="k">频谱数据</span><span class="v" id="spWs">—</span><button data-copy="spWs">复制</button></div>
+    <div class="meta">
+      <span>客户端 <b id="spClients">0</b></span>
+      <span>采集 <b id="spCap">—</b></span>
+      <span>设备 <b id="spDevice">—</b></span>
+    </div>
+  </div>
+
+  <!-- 接收模式 -->
+  <div class="panel" id="recvPanel">
+    <div class="recv-form">
+      <input id="recvAddr" type="text" placeholder="ws://ip:8765 或 http://ip:8080" autocomplete="off" spellcheck="false" />
+      <button id="recvGo">连接</button>
+      <button class="ghost" id="recvStopBtn" title="断开与远程服务的连接" hidden>断开</button>
+    </div>
+    <p class="recv-state" id="recvState"></p>
+  </div>
+
+  <!-- 弹窗遮罩：主题参数 / 系统参数共用，虚化外层并吃掉点击（点它不做任何事） -->
+  <div class="panel-mask" id="panelMask"></div>
+
+  <!-- 主题参数 -->
+  <div class="panel" id="morePanel">
+    <button class="panel-close" id="moreClose" title="关闭" aria-label="关闭主题参数">×</button>
+    <h3>主题参数</h3>
+    <div class="more-list" id="moreParamList"></div>
+  </div>
+
+  <!-- 系统参数 -->
+  <div class="panel" id="sysPanel">
+    <button class="panel-close" id="sysClose" title="关闭" aria-label="关闭系统参数">×</button>
+    <h3>系统参数</h3>
+    <!-- 系统参数 -->
+    <div class="autolaunch" id="autoLaunchSection" data-param="al" hidden>
+      <label class="glass al-row" id="alRow">联动开启 <select id="alSelect" title="打开指定软件时，是否自动启动可视化">
+        <option value="off">关闭</option>
+        <option value="on">启用</option>
+      </select></label>
+    </div>
+    <div class="more-list" id="sysParamList"></div>
+    <button class="panel-action" id="calibBtn" aria-label="延迟校准" hidden>延迟校准</button>
+  </div>
+
+  <!-- 关闭模式 -->
+  <div class="notice" id="offNotice"><div>监听已关闭 · 顶部切到「默认模式」可恢复</div></div>
+</section>
+
+<!-- 主题操作提示 -->
+<div class="theme-toast" id="profileMsg" role="status" aria-live="polite"></div>
+
+<!-- 延迟校准 -->
+<div class="calib-sheet" id="calibSheet" hidden>
+  <div class="calib-wrap">
+    <div class="calib-top">
+      <button class="calib-back" id="calibBack" title="返回" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div>
+        <h1 class="calib-title">延迟校准</h1>
+        <div class="calib-sub">跟着节拍点击，测出画面需要延后的时间</div>
+      </div>
+    </div>
+
+    <div class="calib-card" id="calibIntro">
+      <p class="calib-desc" id="calibBtHint">戴上<b>耳机</b>后点开始。会循环播放「咚 咚 哒」，请在听到<b>「哒」的瞬间</b>点击下方大按钮（或按<b>空格键</b>），重复 8 次。</p>
+      <p class="calib-warn">跟着节奏预判着点，不要等听到后再反应——那样会把人的反应时间也算进去。测完可再用手上的「延迟」滑块微调。</p>
+      <button class="calib-primary" id="calibStart" type="button">开始校准</button>
+      <p class="calib-tip" id="calibTip"></p>
+    </div>
+
+    <div class="calib-card" id="calibRunning" hidden>
+      <div class="calib-beat">
+        <div class="calib-dots"><i id="calibDot0"></i><i id="calibDot1"></i><i id="calibDot2" class="accent"></i></div>
+        <div class="calib-phase" id="calibPhase">听「哒」的瞬间点击</div>
+      </div>
+      <button class="calib-tap" id="calibTap" type="button">点 击</button>
+      <div class="calib-progress" id="calibProgress"></div>
+      <div class="calib-hits" id="calibHits"></div>
+      <button class="calib-ghost" id="calibRestart" type="button">重新开始</button>
+    </div>
+
+    <div class="calib-card" id="calibResult" hidden>
+      <div class="calib-result">
+        <div><span class="calib-num" id="calibValue">0</span><span class="calib-unit">ms</span></div>
+        <div class="calib-note">应用后会同步到「系统参数 → 延迟」</div>
+      </div>
+      <p class="calib-note" id="calibDetail"></p>
+      <div class="calib-btnline">
+        <button class="calib-primary" id="calibApply" type="button">应用并返回</button>
+        <button class="calib-ghost" id="calibAgain" type="button">再测一次</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- 使用手册 -->
+<div class="help-view" id="helpView" data-tone="dark" hidden>
+  <header class="help-head">
+    <div class="help-head-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.2 2.3c-.9.6-1.6 1.1-1.6 2.2"/><path d="M12 17h.01"/></svg>
+      <strong>使用手册</strong>
+      <span>律动 · 音频可视化</span>
+    </div>
+    <div class="help-head-actions">
+      <button class="help-icon-btn" id="helpToneBtn" type="button" title="切换明暗" aria-label="切换明暗">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <button class="help-icon-btn help-close" id="helpCloseBtn" type="button" title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="help-shell" id="helpShell">
+    <aside class="help-side">
+      <div class="help-side-head">
+        <span class="help-side-title">目录</span>
+        <button class="help-toc-toggle" id="helpTocToggle" type="button" title="收起目录" aria-label="收起目录">
+          <svg class="ico-toc-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
+          <svg class="ico-toc-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <nav class="help-toc" id="helpToc">
+        <a href="#help-intro" data-target="help-intro">概要</a>
+        <a href="#help-start" data-target="help-start">快速开始</a>
+        <a href="#help-modes" data-target="help-modes">四种模式</a>
+        <a href="#help-ui" data-target="help-ui">界面操作</a>
+        <a href="#help-theme" data-target="help-theme">主题与外观</a>
+        <a href="#help-sys" data-target="help-sys">系统参数</a>
+        <a href="#help-autolaunch" data-target="help-autolaunch">联动开启</a>
+        <a href="#help-capture" data-target="help-capture">音频采集</a>
+        <a href="#help-float" data-target="help-float">安卓悬浮窗</a>
+        <a href="#help-faq" data-target="help-faq">常见问题</a>
+      </nav>
+    </aside>
+    <main class="help-body" id="helpBody">
+      <section class="help-section" id="help-intro">
+        <h2>概要</h2>
+        <p>律动（Music Waves） · 把系统正在播放的声音变成实时频谱，以各种可视化效果展示。</p>
+        <p>支持Windows和Android。电脑端贴在桌面显示，安卓端还能开悬浮窗叠在其他应用上层。</p>
+        <h3>隐私说明</h3>
+        <p>本软件所有处理均在本地运行，不对外上传任何数据；服务 / 接收模式仅在局域网设备之间传递可视化数据。</p>
+        <p>本软件画面含快速变化的光效，光敏感者请谨慎观看。</p>
+        <h3>关于</h3>
+        <p>作者：NewYoung</p>
+        <p>版本：1.0.0</p>
+        <p>日期：2026-12-01</p>
+      </section>
+
+      <section class="help-section" id="help-start">
+        <h2>快速开始</h2>
+        <ol class="help-list">
+          <li>顶部「模式」选<strong>默认模式</strong>，播放音乐即有画面。</li>
+          <li>安卓首次需确认使用声明，并允许「通知」「录音」「屏幕录制」；录制授权必须选<strong>整个屏幕</strong>，选「单个应用」只能录到该应用的声音。</li>
+          <li>授权后点「开始监听」。桌面端启动即连接本机音频服务，无需额外操作。</li>
+        </ol>
+        <p class="help-tip">画面不动时先确认「模式」不是「已关闭」或「接收模式」，再看系统参数里的「采集」来源是否正确。</p>
+      </section>
+
+      <section class="help-section" id="help-modes">
+        <h2>四种模式</h2>
+        <ul class="help-list">
+          <li><strong>默认</strong>：采集本机音频并实时可视化，系统音频与麦克风都在此模式工作。</li>
+          <li><strong>服务</strong>：本机继续采集，同时对外提供数据接口，页面显示其他设备的连接地址。</li>
+          <li><strong>接收</strong>：填入对方的服务地址并连接，画面显示对方推来的频谱；本机采集不影响画面。</li>
+          <li><strong>已关闭</strong>：停止监听与画面更新。</li>
+        </ul>
+      </section>
+
+      <section class="help-section" id="help-ui">
+        <h2>界面操作</h2>
+        <ul class="help-list">
+          <li><strong>顶部圆钮</strong>：展开 / 收起控制区（收起后短显，点一下固定）、全屏（仅电脑端）、问号打开本手册。</li>
+          <li><strong>画布</strong>：按住拖动可移动显示区域，中央显示坐标，旁边可一键复位；不带动控制条与背景。</li>
+          <li><strong>面板</strong>：控制区末尾的「主题参数」「系统参数」；切换模式会自动收起。</li>
+        </ul>
+      </section>
+
+      <section class="help-section" id="help-theme">
+        <h2>主题与外观</h2>
+        <h3>主题下拉</h3>
+        <p>候选项为内置与自行导入的主题；首行提供保存、导出、导入，导入项右侧可删除，主题名限 1–6 字。</p>
+        <h3>快捷切换</h3>
+        <ul class="help-list">
+          <li><strong>电脑端</strong>：圆钮出现时，窗口左右边缘中部各有一枚箭头，点击切换上一个 / 下一个，循环。</li>
+          <li><strong>安卓端</strong>：在画面或面板上左滑下一个、右滑上一个；按在滑块或取色器上是调值，长按后拖动是移动画面。</li>
+        </ul>
+        <h3>可视化参数</h3>
+        <p><strong>配色</strong>（含自定义三主色与光晕）、<strong>分布</strong>（线性 / 镜像 / 加权 / 镜像+加权）、<strong>律动、回落、柱数、灵敏度、对比度</strong>。其余细项在「主题参数」面板，改动即时生效。</p>
+      </section>
+
+      <section class="help-section" id="help-sys">
+        <h2>系统参数</h2>
+        <ul class="help-list">
+          <li><strong>联动开启</strong>（电脑）：打开指定软件时，是否自动启动可视化。</li>
+          <li><strong>悬浮窗</strong>（安卓）：关闭 / 开启 / 指定应用。</li>
+          <li><strong>采集源</strong>（安卓）：系统音频或麦克风，切换会重启采集。</li>
+          <li><strong>系统色</strong>：开关切深色 / 浅色；</li>
+          <li><strong>画面置顶</strong>（电脑）：窗口置顶，不被其他应用遮挡。</li>
+          <li><strong>面板透明</strong>：滑块调全局毛玻璃强度，左更透、右更磨砂。</li>
+          <li><strong>性能挡位</strong>：极致 / 性能 / 流畅，对应不同推送帧率与画布像素。</li>
+          <li><strong>画面帧率</strong>：画布刷新上限。</li>
+          <li><strong>画面延迟</strong>：补偿蓝牙耳机的音画差，可用「延迟校准」实测。</li>
+        </ul>
+      </section>
+
+      <section class="help-section" id="help-autolaunch">
+        <h2>联动开启（电脑端）</h2>
+        <p>维护一份进程名单，名单内的音乐软件一启动就自动显示浮窗。</p>
+        <ol class="help-list">
+          <li>「系统参数」首行「联动开启」选<strong>启用</strong>（同时注册开机自启守护）或<strong>关闭</strong>；关闭时不显示搜索框与名单。</li>
+          <li>启用后可按进程名搜索正在运行的程序，点一行勾选 / 取消，已勾选的排在前面。默认含网易云、QQ音乐、酷狗、酷我、汽水、foobar2000、Spotify、iTunes。</li>
+          <li>改动点<strong>完成</strong>才保存，<strong>清空</strong>可一次取消全部；未点完成视为放弃。名称按进程名匹配，可不带 <code>.exe</code>。</li>
+        </ol>
+        <ul class="help-list">
+          <li>只在名单进程<strong>新启动</strong>时触发，已在运行的不弹。</li>
+          <li>只显示浮窗，不抢焦点；本机服务未启动会一并启动。连续启动有冷却时间。</li>
+          <li>联动开着时守护常驻，退出主程序仍生效；选关闭则守护立即退出。托盘菜单也有开关与「联动名单…」入口。</li>
+        </ul>
+      </section>
+
+      <section class="help-section" id="help-capture">
+        <h2>音频采集</h2>
+        <ul class="help-list">
+          <li><strong>系统音频</strong>：安卓靠屏幕录制内录，授权须选「整个屏幕」；部分播放器禁止录制，会有画面无声音。</li>
+          <li><strong>麦克风</strong>：媒体条变为实时输入电平，便于确认是否有声音。</li>
+          <li><strong>静音提示</strong>：长时间无声音时画面中央淡显说明，有声音或切换模式 / 采集源后自动消失；接收模式不显示。</li>
+        </ul>
+      </section>
+
+      <section class="help-section" id="help-float">
+        <h2>安卓悬浮窗</h2>
+        <ul class="help-list">
+          <li>「浮窗」切<strong>开启</strong>（全局）或<strong>指定</strong>（仅勾选应用），回桌面显示；应用在前台时不显示。</li>
+          <li>通知栏三键：开关浮窗、调节、停止，不必切回应用。</li>
+          <li>可拖动、锁定穿透；解锁后可拖右下角改宽高，也能一键最小 / 最大。</li>
+          <li>透明度在浮窗下拉或手柄里调，锁定态与调整态分别生效。</li>
+        </ul>
+      </section>
+
+      <section class="help-section" id="help-faq">
+        <h2>常见问题</h2>
+        <h3>从桌面回来没有画面</h3>
+        <p>后台连接被系统断开，回前台会自动补连；仍无画面就切服务模式再切回默认，强制重建。</p>
+        <h3>一直「正在准备音频采集…」</h3>
+        <p>本机数据连接未建立，稍候自动重连。</p>
+        <h3>没有声音 / 画面不动</h3>
+        <p>确认授权为「整个屏幕」、播放器未禁止内录、媒体正在播放；可切麦克风做对比。</p>
+        <h3>蓝牙耳机不同步</h3>
+        <p>调大「延迟」，或用「延迟校准」测一次。</p>
+        <h3>控制面板打不开</h3>
+        <p>关闭软件后重新打开即可。</p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 统一风格弹窗 -->
+<div class="modal-mask" id="waveModal">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="waveModalTitle">
+    <h3 id="waveModalTitle">提示</h3>
+    <p id="waveModalMsg"></p>
+    <input id="waveModalInput" type="text" autocomplete="off" spellcheck="false" hidden />
+    <div class="modal-actions">
+      <button id="waveModalCancel">取消</button>
+      <button id="waveModalOk" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 首次启动声明 -->
+<div class="modal-mask" id="disclaimerMask">
+  <div class="modal-card disclaimer-card" role="dialog" aria-modal="true" aria-labelledby="disclaimerTitle">
+    <h3 id="disclaimerTitle">使用声明</h3>
+    <ul class="disclaimer-list">
+      <li>仅供个人研究与学习使用，请勿用于商业用途。</li>
+      <li class="warn">光效敏感提醒：画面含闪烁及快速变化的光效，光敏性癫痫或对光效敏感者请谨慎使用；如感不适请立即停止观看。</li>
+      <li>因使用不当造成的任何后果，与本软件无关。</li>
+      <li id="disclaimerPerm" hidden>安卓必要权限：「录音」（读取系统内录或麦克风以生成视觉效果）、「通知访问」（读取正在播放的媒体信息并控制播放）；投屏内录另需授予「屏幕录制」。权限仅用于本机可视化。</li>
+      <li>音频与媒体信息仅在本机处理，不会上传任何数据至外部服务器。</li>
+    </ul>
+    <div class="modal-actions">
+      <button id="disclaimerOk" class="primary">我已了解</button>
+    </div>
+  </div>
+</div>
+<script src="index.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<Window x:Class="WaveWidget.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Music Waves 挂件" Width="960" Height="540"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize">
+    <!-- 挂件本体只有 WebView2：设置界面、拖动、缩放全部由注入到页面里的浮层完成，
+         避免原生子 HWND 与 WPF 叠层抢鼠标。
+
+         AllowsTransparency 窗口是分层窗口：整层像素 alpha 全为 0 时系统不合成 WebView2（画面全无），
+         必须有非零像素兜住；而这张兜底底片无论多淡都会给整窗加一层色偏，所以把它压到最小：
+         只有最顶 1px 高、alpha 由 MainWindow.BackdropBrush 按 WZ_BACK 决定（默认 2/255 ≈ 0.8%）。
+         Browser 下移 1px，让这条线不被 WebView2 的 HWND 盖住。
+         不用 DWM 整窗玻璃的原因：非分层窗口下 WS_EX_TRANSPARENT 不再等于穿透，
+         Chrome 子窗口（另一个进程）照样吃点击，父窗口返回 HTTRANSPARENT 也拦不住。 -->
+    <Grid>
+        <Rectangle x:Name="Backdrop" Height="1" VerticalAlignment="Top" HorizontalAlignment="Stretch"
+                   IsHitTestVisible="False" />
+        <wv2:WebView2 x:Name="Browser" Margin="0,1,0,0" />
+    </Grid>
+</Window>

@@ -1,0 +1,89 @@
+<Window x:Class="WaveWidget.SettingsOverlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="挂件设置层" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" ResizeMode="NoResize"
+        Width="960" Height="540" WindowStartupLocation="Manual">
+    <Window.Resources>
+        <Style x:Key="IconBtn" TargetType="Button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Foreground" Value="#EEF2FF" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="10" Background="#16FFFFFF"
+                                BorderBrush="#2AFFFFFF" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#38FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#5CFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <!-- 整块可拖动区域：设置模式打开时鼠标落在可视化区域内就是四个方向的拖拽光标 -->
+        <Border x:Name="DragSurface" Background="#14000000" Cursor="SizeAll"
+                MouseLeftButtonDown="DragSurface_MouseLeftButtonDown" />
+
+        <!-- 可视化区域轮廓 -->
+        <Border Margin="6" CornerRadius="16" BorderBrush="#44FFFFFF" BorderThickness="1"
+                IsHitTestVisible="False" />
+
+        <!-- 顶部胶囊工具条：只有透明度调节，右侧单独一个关闭按钮 -->
+        <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,20,0,0"
+                Background="#D00C101C" BorderBrush="#33FFFFFF" BorderThickness="1"
+                CornerRadius="16" Padding="6" Cursor="Arrow">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="22" ShadowDepth="4" Direction="270" Opacity="0.45" Color="#000000" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="MinusBtn" Style="{StaticResource IconBtn}" Click="MinusBtn_Click"
+                        ToolTip="透明度 -10%">
+                    <TextBlock Text="−" Foreground="#EEF2FF" FontSize="17" />
+                </Button>
+                <Slider x:Name="OpacitySlider" Width="150" Margin="10,0" VerticalAlignment="Center"
+                        Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                        IsMoveToPointEnabled="True" ValueChanged="OpacitySlider_ValueChanged" />
+                <TextBlock x:Name="OpacityLabel" Text="100%" Width="42" Margin="0,0,10,0"
+                           Foreground="#EEF2FF" FontSize="12" TextAlignment="Right"
+                           VerticalAlignment="Center" />
+                <Button x:Name="PlusBtn" Style="{StaticResource IconBtn}" Click="PlusBtn_Click"
+                        ToolTip="透明度 +10%">
+                    <TextBlock Text="+" Foreground="#EEF2FF" FontSize="16" />
+                </Button>
+
+                <Rectangle Width="1" Height="22" Fill="#33FFFFFF" Margin="12,0" />
+
+                <Button x:Name="CloseBtn" Style="{StaticResource IconBtn}"
+                        Click="CloseBtn_Click" ToolTip="关闭设置面板（恢复鼠标穿透）">
+                    <Path Data="M6.5,6.5 L17.5,17.5 M17.5,6.5 L6.5,17.5"
+                          Stroke="#EEF2FF" StrokeThickness="1.9" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" Width="17" Height="17" Stretch="Uniform" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- 右下角缩放把手 -->
+        <Path x:Name="Grip" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,12"
+              Width="20" Height="20" Stretch="Uniform" Cursor="SizeNWSE" Stroke="#99FFFFFF"
+              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Data="M0,16 L16,0 M6,20 L20,6"
+              MouseLeftButtonDown="Grip_MouseLeftButtonDown" MouseMove="Grip_MouseMove"
+              MouseLeftButtonUp="Grip_MouseLeftButtonUp" />
+    </Grid>
+</Window>

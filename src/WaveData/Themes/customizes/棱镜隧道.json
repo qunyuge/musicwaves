@@ -1,0 +1,180 @@
+{
+  "format": "musicwave-theme-plugin",
+  "version": 1,
+  "tone": "dark",
+  "id": "prism-tunnel-copy",
+  "name": "棱镜隧道",
+  "description": "由外向内层层收缩的棱镜环组成隧道，每个环的旋转角度与半径由对应频段驱动，低频让隧道纵深鼓胀，高频让环面碎裂出棱光。",
+  "settings": {
+    "layout": "bell",
+    "theme": "flow",
+    "style": "25",
+    "fall": "30",
+    "sensitivity": "0.7",
+    "contrast": "80",
+    "bars": "96",
+    "flowSpeed": "35",
+    "effect": "wave"
+  },
+  "palette": {
+    "c0": "#6ee7ff",
+    "c1": "#a78bfa",
+    "c2": "#f472b6",
+    "glow": "#8ab4ff"
+  },
+  "style": {
+    "bgDark": "radial-gradient(900px 620px at 50% 50%,rgba(110,160,255,.16),transparent 68%),radial-gradient(700px 420px at 15% -10%,rgba(244,114,182,.10),transparent 70%),linear-gradient(160deg,#0e1424 0%,#0a0d1c 58%,#05060d 100%)",
+    "bgLight": "radial-gradient(900px 620px at 50% 50%,rgba(140,180,255,.22),transparent 68%),radial-gradient(700px 420px at 15% -10%,rgba(255,150,210,.18),transparent 70%),linear-gradient(160deg,#f8fbff 0%,#f0f4ff 58%,#e8e6ff 100%)",
+    "glow": "138,180,255"
+  },
+  "runtime": {
+    "apiVersion": 1,
+    "source": "return {\n  init(a){ a.state.rot=0; a.state.rings=[]; },\n  resize(w,h,dpr,a){ a.state.rings=[]; },\n  frame(f,a){\n    const c=a.ctx,s=a.state,w=f.w,h=f.h,NB=f.bands.length,C=f.colors,t=f.time,P=f.params;\n    const cx=w*0.5,cy=h*0.5,R=Math.min(w,h)*0.46;\n    const sens=P.sensitivity||0.8, fs=(P.flowSpeed||40)/40, fall=P.fall===undefined?25:P.fall;\n    const kick=1+f.beat*0.16, fr=Math.min(3,f.dt/16.67);\n    s.rot+=0.00022*fr*fs*(0.6+f.bass*1.4);\n    const layers=14;\n    const seg=Math.max(10,Math.round((P.bars||100)/6));\n    const decay=Math.pow(0.90-(fall/100)*0.25,fr);\n    if(s.rings.length!==layers){\n      s.rings=[];\n      for(let i=0;i<layers;i++) s.rings.push({env:new Float32Array(seg),off:Math.random()*6.2832});\n    }\n    c.lineCap='round';\n    for(let L=layers-1;L>=0;L--){\n      const dep=L/(layers-1);\n      const rr=R*(0.18+0.82*dep)*(0.92+f.bass*0.10*kick);\n      const ring=s.rings[L];\n      const rot=s.rot*(0.6+dep*1.6)*(L%2?-1:1)+ring.off;\n      const squeeze=0.62+0.38*Math.sin(t*0.35+L*0.6);\n      c.save();\n      c.translate(cx,cy);\n      c.rotate(rot);\n      c.scale(1,squeeze);\n      for(let i=0;i<seg;i++){\n        const bi=NB>1?Math.round((i/(seg-1))*0.5*NB+(L/layers)*0.5*NB):0;\n        const bi2=bi>=NB?NB-1:bi;\n        const tgt=Math.min(1,(f.bands[bi2]||0)*sens*1.6*kick);\n        ring.env[i]=Math.min(1,ring.env[i]+(tgt-ring.env[i])*Math.min(1,0.30*fr));\n        ring.env[i]*=decay;\n        const e=ring.env[i];\n        const a0=i/seg*6.2832, a1=(i+1)/seg*6.2832;\n        const gap=0.10+0.06*e;\n        const rIn=rr*(0.82+e*0.10), rOut=rr*(0.98+e*0.34+0.06*Math.sin(t*1.2+L+i));\n        c.beginPath();\n        c.arc(0,0,rOut,a0+gap,a1-gap);\n        c.arc(0,0,rIn,a1-gap,a0+gap,true);\n        c.closePath();\n        c.fillStyle=C[(i+L)%3]||C[0];\n        c.globalAlpha=0.10+0.24*dep+e*0.55;\n        c.fill();\n      }\n      c.globalAlpha=0.10+0.20*dep+f.bass*0.08;\n      c.strokeStyle=C[L%3]||C[0];\n      c.lineWidth=Math.max(0.8,R*0.006*(1-dep*0.5));\n      c.beginPath(); c.arc(0,0,rr*1.02,0,6.2832); c.stroke();\n      c.restore();\n    }\n    c.globalAlpha=0.10+f.bass*0.12;\n    c.strokeStyle=C[1]||C[0];\n    c.lineWidth=1;\n    for(let k=0;k<6;k++){\n      const ang=s.rot*0.5+k*1.0472;\n      c.beginPath();\n      c.moveTo(cx,cy);\n      c.lineTo(cx+Math.cos(ang)*R*0.18,cy+Math.sin(ang)*R*0.18*0.7);\n      c.stroke();\n    }\n    c.globalAlpha=0.55+f.beat*0.3+f.bass*0.2;\n    c.fillStyle=C[0]||'#fff';\n    c.beginPath(); c.arc(cx,cy,R*(0.05+f.beat*0.02+f.bass*0.02),0,6.2832); c.fill();\n    c.globalAlpha=0.9;\n    c.fillStyle='#fff';\n    c.beginPath(); c.arc(cx,cy,R*(0.018+f.beat*0.008),0,6.2832); c.fill();\n    c.globalAlpha=1;\n  },\n  dispose(){}\n};"
+  },
+  "exportedAt": "2026-11-30T08:41:43.231Z",
+  "params": {
+    "effect": {
+      "type": "enum",
+      "label": "效果",
+      "default": "wave"
+    },
+    "layout": {
+      "type": "enum",
+      "label": "分布",
+      "default": "bell"
+    },
+    "theme": {
+      "type": "enum",
+      "label": "配色",
+      "default": "flow",
+      "values": [
+        "neon",
+        "mint",
+        "peach",
+        "lemon",
+        "sky",
+        "lavender",
+        "matcha",
+        "flow",
+        "rhythm",
+        "custom"
+      ]
+    },
+    "style": {
+      "type": "number",
+      "label": "律动",
+      "default": "18",
+      "min": 0,
+      "max": 70,
+      "step": 1
+    },
+    "fall": {
+      "type": "number",
+      "label": "回落",
+      "default": "25",
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    "sensitivity": {
+      "type": "number",
+      "label": "灵敏度",
+      "default": "1",
+      "min": 0.5,
+      "max": 2.5,
+      "step": 0.1
+    },
+    "contrast": {
+      "type": "number",
+      "label": "对比度",
+      "default": "60",
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    "bars": {
+      "type": "number",
+      "label": "柱数",
+      "default": "100",
+      "min": 16,
+      "max": 128,
+      "step": 4
+    },
+    "flowSpeed": {
+      "type": "number",
+      "label": "流光速度",
+      "default": "35",
+      "min": 5,
+      "max": 100,
+      "step": 1
+    }
+  },
+  "aiPrompt": "你是 MusicWaves 主题插件生成器。请严格参照本 JSON 生成一个全新的单文件插件：保留 format/version/aiPrompt/aiGuide 结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。params/settings 只能声明现有 9 个主题参数：effect/layout/theme/style/fall/sensitivity/contrast/bars/flowSpeed；禁止 perf/fps/delay/beatBoost 等系统参数。style 只允许 bgDark/bgLight/glow，glow 必须是 r,g,b。可选顶层字段 tone 只能是 light 或 dark，用于指定主题自带明暗；不能写进 settings（settings 只收 9 个主题参数）。配色 settings.theme / params.theme.default 可取 neon/mint/peach/lemon/sky/lavender/matcha/flow(流光变换：按时间闭环渐变)/rhythm(节奏变换：根据节奏即时切换配色，不用 flowSpeed)/custom(自定义配色)。最终只输出合法 JSON，不要 Markdown 代码块、不要解释文字。",
+  "aiGuide": {
+    "contract": {
+      "format": "musicwave-theme-plugin",
+      "version": 1,
+      "runtimeApiVersion": 1,
+      "maxSourceChars": 20000,
+      "file": "单个 .mwtheme 文件；整份文件可直接发给 AI 作为范例",
+      "tone": "可选顶层字段：'light' | 'dark'。应用主题时自动切换明暗；URL ?tone= 与用户手动切换优先"
+    },
+    "useThisFile": [
+      "本文件由主题「棱镜隧道」导出，runtime.source 是可直接参考的完整绘制实现。",
+      "把本文件连同新效果需求一起发给 AI，要求保持字段结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。",
+      "需要本机权威参数范围时在页面控制台调用 window.__wavePluginSchema()；它只返回 9 个主题参数，不含系统参数。",
+      "AI 输出后可用「主题管理 → 导入主题」导入；导入时编译 runtime.source，失败会被拒绝。",
+      "tone 写在顶层（不在 settings 里）：light 让主题默认浅色，dark 默认深色；省略则沿用当前明暗。"
+    ],
+    "io": {
+      "init": "init(ctx) 可选；ctx = api 浅拷贝 + w/h/dpr/tone/colors/params，用于初始化 a.state。",
+      "frame": "frame(f, api) 必需；f = { bands, bass, beat, dt, time, w, h, tone, colors, params, beatHit }；bands 已是归一化到 0~1 的频谱。",
+      "resize": "resize(w, h, dpr, api) 可选；宿主窗口尺寸变化时调用。",
+      "dispose": "dispose() 可选；卸载插件时清理。"
+    },
+    "allowedParams": [
+      "effect",
+      "layout",
+      "theme",
+      "style",
+      "fall",
+      "sensitivity",
+      "contrast",
+      "bars",
+      "flowSpeed"
+    ],
+    "forbiddenParams": [
+      "perf",
+      "fps",
+      "delay",
+      "beatBoost"
+    ],
+    "styleTokens": {
+      "bgDark": "深色模式背景，受控 CSS 值，禁止 < > ; { } / url() / javascript:",
+      "bgLight": "浅色模式背景，同样受控；浅色下要保证绘制色可见。",
+      "glow": "三个 0~255 的整数，逗号分隔，例如 90,120,255"
+    },
+    "runtimeRules": [
+      "runtime.source 是字符串，内容形如 return { init(a){...}, frame(f,a){...}, resize(w,h,dpr,a){...}, dispose(){} };",
+      "只能用 a.ctx 画 Canvas 2D；a.state 是插件私有状态；a.params 是当前主题参数值。",
+      "不要操作 DOM、不要读写 localStorage、不要 fetch/WebSocket、不要 setTimeout/requestAnimationFrame。",
+      "单帧尽量控制在 40ms 内；连续 3 帧超时会被宿主自动卸载。"
+    ],
+    "outputChecklist": [
+      "JSON 可被 JSON.parse 解析，字段名严格按本文件。",
+      "format=musicwave-theme-plugin、version=1、runtime.apiVersion=1。",
+      "id 只含字母数字、- 或 _；name 和 description 简明。",
+      "params/settings 只含 9 个主题参数中的键，可缺省但不能越界。",
+      "style.glow 是 r,g,b；bgDark/bgLight 不含危险字符。",
+      "runtime.source 含 frame()，且不含任何禁用全局名。",
+      "tone 若出现只能是 light/dark 且必须放在顶层；不能塞进 settings。",
+      "settings.theme / params.theme.default 必须是 window.__wavePluginSchema().theme.values 之一（含 flow / rhythm）。"
+    ],
+    "paletteValues": [
+      "neon 霓虹 / mint 薄荷 / peach 蜜桃 / lemon 柠檬 / sky 天空 / lavender 薰衣草 / matcha 抹茶：7 套静态固定色",
+      "flow 流光变换：按时间在这 7 套之间闭环渐变，flowSpeed 控制速度",
+      "rhythm 节奏变换：根据节奏即时切换配色，无过渡、无声静止；不使用 flowSpeed",
+      "custom 自定义配色：读 palette.c0/c1/c2/glow 四个颜色"
+    ]
+  }
+}

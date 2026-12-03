@@ -1,0 +1,36 @@
+{
+  "format": "musicwave-theme-plugin",
+  "version": 1,
+  "tone": "dark",
+  "id": "stardust-vortex-copy",
+  "name": "星尘漩涡",
+  "description": "双旋臂粒子星系，每个粒子是一团柔和光晕，内圈转得快、外圈转得慢，光晕大小随频段与节拍剧烈胀缩并自带呼吸抖动，重拍时从中心炸开一圈星尘光点。",
+  "settings": {
+    "layout": "bell",
+    "theme": "rhythm",
+    "style": "20",
+    "fall": "25",
+    "sensitivity": "0.8",
+    "contrast": "75",
+    "bars": "100",
+    "flowSpeed": "30",
+    "effect": "wave"
+  },
+  "palette": {
+    "c0": "#ffd479",
+    "c1": "#ff7ab8",
+    "c2": "#7ce0ff",
+    "glow": "#ffc46b"
+  },
+  "style": {
+    "bgDark": "radial-gradient(820px 620px at 50% 50%,rgba(160,90,255,.14),transparent 70%),radial-gradient(600px 380px at 88% -8%,rgba(255,120,190,.10),transparent 70%),linear-gradient(160deg,#120a20 0%,#0b0716 60%,#06040d 100%)",
+    "bgLight": "radial-gradient(820px 620px at 50% 50%,rgba(180,140,255,.18),transparent 70%),radial-gradient(600px 380px at 88% -8%,rgba(255,160,210,.16),transparent 70%),linear-gradient(160deg,#fdf9ff 0%,#f4f0ff 60%,#eae6f8 100%)",
+    "glow": "255,180,120"
+  },
+  "runtime": {
+    "apiVersion": 1,
+    "source": "const NP=200;\nfunction hex2rgb(h){h=h.replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];const v=parseInt(h,16);return[(v>>16)&255,(v>>8)&255,v&255];}\nfunction buildGlows(c,rgb){\n  const out=[];\n  for(let i=0;i<3;i++){\n    const r=rgb[i%3];\n    const gr=c.createRadialGradient(0,0,0,0,0,1);\n    gr.addColorStop(0,'rgba(255,255,255,0.92)');\n    gr.addColorStop(0.14,'rgba('+r[0]+','+r[1]+','+r[2]+',0.82)');\n    gr.addColorStop(0.38,'rgba('+r[0]+','+r[1]+','+r[2]+',0.22)');\n    gr.addColorStop(0.72,'rgba('+r[0]+','+r[1]+','+r[2]+',0.05)');\n    gr.addColorStop(1,'rgba('+r[0]+','+r[1]+','+r[2]+',0)');\n    out.push(gr);\n  }\n  return out;\n}\nfunction rig(a){\n  const s=a.state;\n  if(s.p)return s;\n  s.p=[];\n  for(let i=0;i<NP;i++){\n    s.p.push({\n      r:0.14+Math.pow(Math.random(),0.65)*0.86,\n      a:Math.random()*6.2832,\n      sp:(Math.random()-0.5)*0.8,\n      ph:Math.random()*6.2832,\n      sz:0.5+Math.random()*1.5\n    });\n  }\n  s.burst=[];\n  s.rot=0;\n  s.cool=0;\n  s.glows=null;\n  s.ck='';\n  return s;\n}\nreturn {\n  init(a){rig(a);},\n  resize(w,h,dpr,a){},\n  frame(f,a){\n    const w=f.w,h=f.h,s=rig(a),c=a.ctx;\n    const fr=Math.min(3,(f.dt||16.7)/16.67);\n    const t=f.time||0,bass=f.bass||0,beat=f.beat||0;\n    const C=(f.colors&&f.colors.length>=3)?f.colors:['#ffd479','#ff7ab8','#7ce0ff'];\n    const p=f.params||{};\n    const sens=Number(p.sensitivity)||1;\n    const fs=(Number(p.flowSpeed)||30)/30;\n    const bands=f.bands||[];\n    const NB=bands.length||1;\n    const key=C[0]+C[1]+C[2];\n    if(s.ck!==key||!s.glows){\n      s.ck=key;\n      const rgb=[hex2rgb(C[0]),hex2rgb(C[1]),hex2rgb(C[2])];\n      s.rgb=rgb;\n      s.glows=buildGlows(c,rgb);\n    }\n    const cx=w*0.5,cy=h*0.5,R=Math.min(w,h)*0.44;\n    const sc=Math.min(1.6,Math.max(0.55,R/240));\n    s.rot+=fr*0.006*fs*(0.4+bass*2.4);\n    c.save();\n    c.globalCompositeOperation='lighter';\n    const cr=R*(0.10+bass*0.09+beat*0.05);\n    const cg=c.createRadialGradient(cx,cy,0,cx,cy,cr*2.6);\n    cg.addColorStop(0,C[0]);\n    cg.addColorStop(1,'rgba(0,0,0,0)');\n    c.globalAlpha=0.55;\n    c.fillStyle=cg;\n    c.beginPath();c.arc(cx,cy,cr*2.6,0,6.2832);c.fill();\n    for(let i=0;i<NP;i++){\n      const o=s.p[i];\n      const bi=Math.min(NB-1,(o.r*(NB-1))|0);\n      const amp=Math.min(1,(bands[bi]||0)*sens*1.8);\n      const rr=R*(o.r+Math.sin(t*0.8+o.ph)*0.012+amp*0.05);\n      const ang=o.a+s.rot/(0.35+o.r*1.8)+o.sp*0.15*Math.sin(t*0.5+o.ph);\n      const x=cx+Math.cos(ang)*rr;\n      const y=cy+Math.sin(ang)*rr*0.88;\n      const al=0.14+amp*0.72+bass*0.12;\n      const jit=1+Math.sin(t*4.2+o.ph*3.0)*0.28;\n      const sz=(o.sz*(2.0+amp*9.0)+0.8)*sc*jit*(1+beat*0.25);\n      if(sz<0.4)continue;\n      c.globalAlpha=Math.min(1,al);\n      c.save();\n      c.translate(x,y);\n      c.scale(sz,sz);\n      c.fillStyle=s.glows[i%3];\n      c.beginPath();c.arc(0,0,1,0,6.2832);c.fill();\n      c.restore();\n    }\n    s.cool=Math.max(0,s.cool-fr);\n    if(f.beatHit>0&&s.cool<=0&&s.burst.length<140){\n      s.cool=5;\n      for(let k=0;k<9;k++){\n        const ang=Math.random()*6.2832,spd=(0.8+Math.random()*2.2)*sc;\n        s.burst.push({x:cx,y:cy,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd*0.88,life:1,ci:(Math.random()*3)|0});\n      }\n    }\n    for(let i=s.burst.length-1;i>=0;i--){\n      const q=s.burst[i];\n      q.x+=q.vx*fr*(1+bass*0.8);\n      q.y+=q.vy*fr*(1+bass*0.8);\n      q.vx*=Math.pow(0.975,fr);\n      q.vy*=Math.pow(0.975,fr);\n      q.life-=0.015*fr;\n      if(q.life<=0){s.burst.splice(i,1);continue;}\n      const sz=(1.4+q.life*2.2)*sc;\n      c.globalAlpha=Math.min(1,q.life*0.9);\n      c.save();\n      c.translate(q.x,q.y);\n      c.scale(sz,sz);\n      c.fillStyle=s.glows[q.ci%3];\n      c.beginPath();c.arc(0,0,1,0,6.2832);c.fill();\n      c.restore();\n    }\n    c.globalAlpha=1;\n    c.restore();\n  },\n  dispose(){}\n};"
+  },
+  "exportedAt": "2026-11-30T05:55:19.472Z",
+  "params": {}
+}

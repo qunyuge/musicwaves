@@ -1,0 +1,179 @@
+{
+  "format": "musicwave-theme-plugin",
+  "version": 1,
+  "tone": "dark",
+  "id": "particle-tornado",
+  "name": "粒子龙卷",
+  "description": "一柱螺旋上升的粒子漏斗，越靠上的粒子对应越高的频段，低频让漏斗变宽、节拍加速旋转，前层粒子带白色高光。",
+  "aiPrompt": "你是 MusicWaves 主题插件生成器。请严格参照本 JSON 生成一个全新的单文件插件：保留 format/version/aiPrompt/aiGuide 结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。params/settings 只能声明现有 9 个主题参数：effect/layout/theme/style/fall/sensitivity/contrast/bars/flowSpeed；禁止 perf/fps/delay/beatBoost 等系统参数。style 只允许 bgDark/bgLight/glow，glow 必须是 r,g,b。可选顶层字段 tone 只能是 light 或 dark，用于指定主题自带明暗；不能写进 settings（settings 只收 9 个主题参数）。配色 settings.theme / params.theme.default 可取 neon/mint/peach/lemon/sky/lavender/matcha/flow(流光变换：按时间闭环渐变)/rhythm(节奏变换：根据节奏即时切换配色，不用 flowSpeed)/custom(自定义配色)。最终只输出合法 JSON，不要 Markdown 代码块、不要解释文字。",
+  "aiGuide": {
+    "contract": {
+      "format": "musicwave-theme-plugin",
+      "version": 1,
+      "runtimeApiVersion": 1,
+      "maxSourceChars": 20000,
+      "file": "单个 .mwtheme 文件；整份文件可直接发给 AI 作为范例",
+      "tone": "可选顶层字段：'light' | 'dark'。应用主题时自动切换明暗；URL ?tone= 与用户手动切换优先"
+    },
+    "useThisFile": [
+      "本文件由主题「粒子龙卷」导出，runtime.source 是可直接参考的完整绘制实现。",
+      "把本文件连同新效果需求一起发给 AI，要求保持字段结构，只改 id/name/tone/description/params/settings/palette/style/runtime.source。",
+      "需要本机权威参数范围时在页面控制台调用 window.__wavePluginSchema()；它只返回 9 个主题参数，不含系统参数。",
+      "AI 输出后可用「主题管理 → 导入主题」导入；导入时编译 runtime.source，失败会被拒绝。",
+      "tone 写在顶层（不在 settings 里）：light 让主题默认浅色，dark 默认深色；省略则沿用当前明暗。"
+    ],
+    "io": {
+      "init": "init(ctx) 可选；ctx = api 浅拷贝 + w/h/dpr/tone/colors/params，用于初始化 a.state。",
+      "frame": "frame(f, api) 必需；f = { bands, bass, beat, dt, time, w, h, tone, colors, params, beatHit }；bands 已是归一化到 0~1 的频谱。",
+      "resize": "resize(w, h, dpr, api) 可选；宿主窗口尺寸变化时调用。",
+      "dispose": "dispose() 可选；卸载插件时清理。"
+    },
+    "allowedParams": [
+      "effect",
+      "layout",
+      "theme",
+      "style",
+      "fall",
+      "sensitivity",
+      "contrast",
+      "bars",
+      "flowSpeed"
+    ],
+    "forbiddenParams": [
+      "perf",
+      "fps",
+      "delay",
+      "beatBoost"
+    ],
+    "styleTokens": {
+      "bgDark": "深色模式背景，受控 CSS 值，禁止 < > ; { } / url() / javascript:",
+      "bgLight": "浅色模式背景，同样受控；浅色下要保证绘制色可见。",
+      "glow": "三个 0~255 的整数，逗号分隔，例如 90,120,255"
+    },
+    "runtimeRules": [
+      "runtime.source 是字符串，内容形如 return { init(a){...}, frame(f,a){...}, resize(w,h,dpr,a){...}, dispose(){} };",
+      "只能用 a.ctx 画 Canvas 2D；a.state 是插件私有状态；a.params 是当前主题参数值。",
+      "不要操作 DOM、不要读写 localStorage、不要 fetch/WebSocket、不要 setTimeout/requestAnimationFrame。",
+      "单帧尽量控制在 40ms 内；连续 3 帧超时会被宿主自动卸载。"
+    ],
+    "outputChecklist": [
+      "JSON 可被 JSON.parse 解析，字段名严格按本文件。",
+      "format=musicwave-theme-plugin、version=1、runtime.apiVersion=1。",
+      "id 只含字母数字、- 或 _；name 和 description 简明。",
+      "params/settings 只含 9 个主题参数中的键，可缺省但不能越界。",
+      "style.glow 是 r,g,b；bgDark/bgLight 不含危险字符。",
+      "runtime.source 含 frame()，且不含任何禁用全局名。",
+      "tone 若出现只能是 light/dark 且必须放在顶层；不能塞进 settings。",
+      "settings.theme / params.theme.default 必须是 window.__wavePluginSchema().theme.values 之一（含 flow / rhythm）。"
+    ],
+    "paletteValues": [
+      "neon 霓虹 / mint 薄荷 / peach 蜜桃 / lemon 柠檬 / sky 天空 / lavender 薰衣草 / matcha 抹茶：7 套静态固定色",
+      "flow 流光变换：按时间在这 7 套之间闭环渐变，flowSpeed 控制速度",
+      "rhythm 节奏变换：根据节奏即时切换配色，无过渡、无声静止；不使用 flowSpeed",
+      "custom 自定义配色：读 palette.c0/c1/c2/glow 四个颜色"
+    ]
+  },
+  "params": {
+    "effect": {
+      "type": "enum",
+      "label": "效果",
+      "default": "wave"
+    },
+    "layout": {
+      "type": "enum",
+      "label": "分布",
+      "default": "bell"
+    },
+    "theme": {
+      "type": "enum",
+      "label": "配色",
+      "default": "mint",
+      "values": [
+        "neon",
+        "mint",
+        "peach",
+        "lemon",
+        "sky",
+        "lavender",
+        "matcha",
+        "flow",
+        "rhythm",
+        "custom"
+      ]
+    },
+    "style": {
+      "type": "number",
+      "label": "律动",
+      "min": 0,
+      "max": 70,
+      "step": 1,
+      "default": "18"
+    },
+    "fall": {
+      "type": "number",
+      "label": "回落",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": "25"
+    },
+    "sensitivity": {
+      "type": "number",
+      "label": "灵敏度",
+      "min": 0.5,
+      "max": 2.5,
+      "step": 0.1,
+      "default": "1"
+    },
+    "contrast": {
+      "type": "number",
+      "label": "对比度",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": "60"
+    },
+    "bars": {
+      "type": "number",
+      "label": "柱数",
+      "min": 16,
+      "max": 128,
+      "step": 4,
+      "default": "100"
+    },
+    "flowSpeed": {
+      "type": "number",
+      "label": "流光速度",
+      "min": 5,
+      "max": 100,
+      "step": 1,
+      "default": "40"
+    }
+  },
+  "settings": {
+    "effect": "wave",
+    "layout": "bell",
+    "theme": "mint",
+    "style": "26",
+    "fall": "35",
+    "sensitivity": "1",
+    "contrast": "62",
+    "bars": "100",
+    "flowSpeed": "42"
+  },
+  "palette": {
+    "c0": "#8ef0c8",
+    "c1": "#4fd1c5",
+    "c2": "#b2f5ea",
+    "glow": "#70d8b8"
+  },
+  "style": {
+    "bgDark": "radial-gradient(900px 640px at 50% 96%,rgba(70,220,190,.16),transparent 68%),radial-gradient(760px 420px at 88% -8%,rgba(60,180,255,.08),transparent 70%),linear-gradient(180deg,#08161a 0%,#061012 58%,#040a0c 100%)",
+    "bgLight": "radial-gradient(900px 640px at 50% 96%,rgba(90,230,200,.24),transparent 68%),radial-gradient(760px 420px at 88% -8%,rgba(90,190,255,.20),transparent 70%),linear-gradient(180deg,#f7fffd 0%,#ecfbf8 58%,#dff7f3 100%)",
+    "glow": "80,210,180"
+  },
+  "runtime": {
+    "apiVersion": 1,
+    "source": "function rig(a,n){\n  const s=a.state;\n  if(s.ps && s.ps.length===n) return s.ps;\n  s.ps=[];\n  for(let i=0;i<n;i++) s.ps.push({\n    u:Math.pow(Math.random(),1.25),\n    ph:Math.random()*6.2832,\n    rr:Math.random()*2-1,\n    sp:0.35+Math.random()*0.9,\n    sz:0.9+Math.random()*2.0,\n    ci:(Math.random()*3)|0\n  });\n  return s.ps;\n}\nreturn {\n  init(a){ a.state.ps=null; a.state.spin=0; a.state.flash=0; },\n  resize(w,h,dpr,a){ a.state.ps=null; },\n  frame(f,a){\n    const c=a.ctx, s=a.state, w=f.w, h=f.h, NB=f.bands.length, C=f.colors, P=f.params, t=f.time;\n    const sens=P.sensitivity||0.9, spd=(P.flowSpeed||40)/40, st=P.style===undefined?20:P.style;\n    const fr=Math.min(3,f.dt/16.67), bass=f.bass, beat=f.beat;\n    const n=Math.max(90,Math.min(320,Math.round((P.bars||100)*2.2)));\n    const ps=rig(a,n);\n    if(f.beatHit>0) s.flash=1;\n    s.flash*=Math.pow(0.96,fr);\n    s.spin+=fr*0.005*spd*(0.5+bass*1.6+beat*0.7);\n    const baseY=h*0.90, peakY=h*0.06, span=baseY-peakY;\n    const cx=w*0.5, unit=Math.min(w,h), lean=w*0.014, turns=1.1+st/26;\n    c.save();\n    c.globalAlpha=0.24+bass*0.20;\n    c.fillStyle=C[1]||C[0];\n    c.beginPath(); c.ellipse(cx,h*0.93,unit*0.10,unit*0.040,0,0,6.2832); c.fill();\n    c.globalAlpha=0.18+bass*0.15;\n    c.fillStyle=C[2]||C[0];\n    c.beginPath(); c.ellipse(cx,h*0.93,unit*0.05,unit*0.020,0,0,6.2832); c.fill();\n    c.globalAlpha=1;\n    c.lineCap='round';\n    for(let k=0;k<3;k++){\n      c.beginPath();\n      for(let j=0;j<=36;j++){\n        const u=j/36;\n        const ang=k*2.0944+u*turns*6.2832+s.spin;\n        const R=unit*0.045+unit*0.30*(1+bass*0.35)*Math.pow(u,1.15);\n        const x=cx+Math.sin(u*2.4+t*0.4)*lean+Math.cos(ang)*R;\n        const y=baseY-u*span;\n        if(j===0) c.moveTo(x,y); else c.lineTo(x,y);\n      }\n      c.strokeStyle=C[k%3]||C[0];\n      c.globalAlpha=0.09+bass*0.10;\n      c.lineWidth=1.1;\n      c.stroke();\n    }\n    for(let pass=0;pass<2;pass++){\n      for(let i=0;i<ps.length;i++){\n        const q=ps[i];\n        const bi=Math.min(NB-1,Math.max(0,Math.round(q.u*(NB-1))));\n        const e=Math.min(1,(f.bands[bi]||0)*sens*1.6);\n        if(pass===0){\n          q.u+=fr*(0.0015+q.sp*0.0018)*(0.6+e*2.2+bass*0.8);\n          if(q.u>1){\n            q.u-=1;\n            q.ph=Math.random()*6.2832;\n            q.rr=Math.random()*2-1;\n            q.sz=0.9+Math.random()*2.0;\n            q.ci=(Math.random()*3)|0;\n          }\n        }\n        const ang=q.ph+q.u*turns*6.2832+s.spin;\n        const dq=0.5+0.5*Math.sin(ang);\n        if(pass===0 ? dq>=0.5 : dq<0.5) continue;\n        let R=unit*0.045+unit*0.30*(1+bass*0.35)*Math.pow(q.u,1.15);\n        R*=0.78+0.38*dq;\n        R*=0.94+0.12*q.rr;\n        const x=cx+Math.sin(q.u*2.4+t*0.4)*lean+Math.cos(ang)*R;\n        const y=baseY-q.u*span;\n        const size=Math.max(0.6,q.sz*(0.45+e*0.9)*(0.55+dq*0.75));\n        const al=Math.min(1,(0.16+e*0.66)*(0.45+dq*0.55)+s.flash*0.12);\n        c.globalAlpha=al;\n        c.fillStyle=C[q.ci]||C[0];\n        c.beginPath(); c.arc(x,y,size,0,6.2832); c.fill();\n        if(e>0.55&&dq>0.62){\n          c.globalAlpha=al*0.9;\n          c.fillStyle='#fff';\n          c.beginPath(); c.arc(x,y,Math.max(0.5,size*0.34),0,6.2832); c.fill();\n        }\n      }\n    }\n    c.globalAlpha=1;\n    c.restore();\n  },\n  dispose(){}\n};"
+  }
+}

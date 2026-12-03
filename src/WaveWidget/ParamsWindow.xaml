@@ -1,0 +1,118 @@
+<Window x:Class="WaveWidget.ParamsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="律动" Height="720" Width="1080" MinWidth="520" MinHeight="360"
+        WindowStartupLocation="CenterScreen" Topmost="True"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="#080a14" ShowInTaskbar="True">
+    <!-- WindowChrome：CaptionHeight 让系统原生处理拖动/双击最大化/Aero Snap，
+         ResizeBorderThickness 让系统画八向缩放光标并处理缩放。自绘只管视觉。 -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="8"
+                            GlassFrameThickness="0" CornerRadius="8"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- WebView2 四周留 8px 命中带，底色做渐变和网页 .stage 连续，不显边框 -->
+        <LinearGradientBrush x:Key="DarkWindowBg" StartPoint="0,0" EndPoint="0.6,1">
+            <GradientStop Color="#11152a" Offset="0"/>
+            <GradientStop Color="#0b0e1c" Offset="0.6"/>
+            <GradientStop Color="#080a14" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="LightWindowBg" Color="#eef3fb"/>
+        <Style x:Key="TitleButton" TargetType="Button">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="#c8cddd"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#33808080"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#55808080"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="AccentButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="#5b7cfa"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="10" Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#6d8bff"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#4a68e0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleRow" Height="36"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Border x:Name="TitleBar" Grid.Row="0" Background="#11152a">
+            <Grid>
+                <TextBlock x:Name="TitleText" Text="律动" Margin="14,0,0,0"
+                           VerticalAlignment="Center" FontSize="12" Foreground="#c8cddd"
+                           IsHitTestVisible="False"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- CaptionHeight 区域默认被系统当非客户区吞掉鼠标，按钮必须标 IsHitTestVisibleInChrome -->
+                    <Button x:Name="MinBtn" Content="&#x2013;"
+                            Click="MinBtn_Click" Style="{StaticResource TitleButton}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                    <Button x:Name="MaxBtn" Content="&#x25A1;"
+                            Click="MaxBtn_Click" Style="{StaticResource TitleButton}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                    <Button x:Name="CloseBtn" Content="&#x2715;"
+                            Click="CloseBtn_Click" Style="{StaticResource TitleButton}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <!-- 四周留 8px 与 ResizeBorderThickness 对齐：让系统拿到边缘命中测试（WebView2 子 HWND 会吞掉） -->
+        <wv2:WebView2 x:Name="Browser" Grid.Row="1" Margin="8,0,8,8"/>
+
+        <!-- 服务打不开时的兜底层。WebView2 是子 HWND，永远盖在 WPF 上面，所以不能靠叠层遮挡：
+             一旦导航失败就把 Browser 隐藏，露出这一层（窗口渐变成底），重试成功再换回来。 -->
+        <Border x:Name="Fallback" Grid.Row="1" Background="Transparent" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="28">
+                <TextBlock x:Name="FallbackIcon" Text="&#x26A0;" FontSize="28" HorizontalAlignment="Center"
+                           Foreground="#8fa0c8" Margin="0,0,0,14"/>
+                <TextBlock x:Name="FallbackTitle" Text="暂时打不开" FontSize="19" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" TextAlignment="Center" Foreground="#e6eaf6"/>
+                <TextBlock x:Name="FallbackDetail" Text="请关闭本软件后重新打开。" TextWrapping="Wrap"
+                           TextAlignment="Center" Margin="0,12,0,0" FontSize="13" LineHeight="21"
+                           Foreground="#a8b0c8"/>
+                <Button x:Name="RetryBtn" Content="重试" Click="RetryBtn_Click" Margin="0,22,0,0"
+                        Padding="20,9" HorizontalAlignment="Center" Cursor="Hand" Style="{StaticResource AccentButton}"/>
+                <TextBlock x:Name="FallbackHint" Text="正在重新连接…" FontSize="12" Margin="0,14,0,0"
+                           HorizontalAlignment="Center" Foreground="#8992ad"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
